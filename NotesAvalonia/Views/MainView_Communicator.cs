@@ -520,10 +520,12 @@ public partial class MainView : UserControl
             var windowPos = window?.Position;
             if (windowPos != null)
                 Config.Data.Pos = window!.Position;
-            if (window != null && window.FrameSize != null)
+            if (window != null)
             {
-                Config.Data.Width = window.FrameSize.Value.Width;
-                Config.Data.Height = window.FrameSize.Value.Height;
+                // ClientSize is in DIPs, the same unit the window is created with; FrameSize is the
+                // frame in platform units and saved a doubled size on high-DPI screens.
+                Config.Data.Width = window.ClientSize.Width;
+                Config.Data.Height = window.ClientSize.Height;
             }
 
             var currentPayload = Config.Data.CurrentUsersNotePayload();

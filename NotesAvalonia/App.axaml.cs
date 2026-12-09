@@ -40,28 +40,30 @@ public partial class CrossPlatformAvaloniaApp : Application
         }
         else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new Window
+            double configWidth = Config.Data.Width ?? Globals.InitialWindowSize.X;
+            double configHeight = Config.Data.Height ?? Globals.InitialWindowSize.Y;
+
+            var mainWindow = new Window
             {
                 Content = new MainView
                 {
                     DataContext = MainViewModel
                 },
                 Position = Config.Data.Pos ?? new PixelPoint(100, 100),
-                Width = Config.Data.Width ?? Globals.InitialWindowSize.X,
-                Height = Config.Data.Height ?? Globals.InitialWindowSize.Y,
+                Width = configWidth,
+                Height = configHeight,
                 ShowInTaskbar = false,
                 Title = "Notes",
-                ExtendClientAreaToDecorationsHint = true,
-                ExtendClientAreaTitleBarHeightHint = -1,
                 WindowDecorations = WindowDecorations.None,
                 Clip = new Avalonia.Media.RectangleGeometry
                 {
-                    Rect = new Avalonia.Rect(0, 0, Config.Data.Width ?? Globals.InitialWindowSize.X, Config.Data.Height ?? Globals.InitialWindowSize.Y),
+                    Rect = new Avalonia.Rect(0, 0, configWidth, configHeight),
                     RadiusX = Globals.WindowBorderRadius,
                     RadiusY = Globals.WindowBorderRadius
                 }
             };
-            MainViewModel.MainView = (MainView)desktop.MainWindow.Content;
+            desktop.MainWindow = mainWindow;
+            MainViewModel.MainView = (MainView)mainWindow.Content;
         }
         else
         {

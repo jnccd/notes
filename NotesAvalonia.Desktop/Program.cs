@@ -31,6 +31,16 @@ sealed class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<CrossPlatformAvaloniaApp>()
             .UsePlatformDetect()
+            .With(new Win32PlatformOptions
+            {
+                // Windows 10 has a startup race in per-monitor DPI mode: the native window can report
+                // its client size in physical pixels before the monitor scale is applied, so the UI is
+                // laid out for a doubled window and only the top-left quarter is visible until the
+                // window gets resized. A single system-wide DPI scale avoids the per-monitor
+                // transition entirely (the window is bitmap-scaled instead when moved to a display
+                // with a different scale).
+                DpiAwareness = Win32DpiAwareness.SystemDpiAware,
+            })
             .WithInterFont()
             .LogToTrace();
 }
