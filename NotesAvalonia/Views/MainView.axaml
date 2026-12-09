@@ -68,7 +68,7 @@
                 Name="WindowBorder"
                 Background="Transparent"
                 BorderBrush="Transparent"
-                BorderThickness="12"
+                BorderThickness="12,12,12,0"
                 Cursor="SizeAll"
                 PointerMoved="Border_PointerMoved"
                 PointerPressed="WindowBorder_PointerPressed"
@@ -742,6 +742,7 @@
                         Grid.Row="2"
                         HorizontalAlignment="Center"
                         FontSize="4"
+                        IsVisible="{Binding DebugText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                         Text="{Binding DebugText}"
                         TextWrapping="Wrap" />
                 </Grid>
