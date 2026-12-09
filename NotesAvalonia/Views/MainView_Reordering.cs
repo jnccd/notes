@@ -33,10 +33,13 @@ public static class DragDropFormats
 //   * a press on the handle arms the drag (see OnDragReordering_PointerPressed). This has to happen on
 //     the view and not through an attribute on the handle: Button marks the press handled in its own
 //     class handler, so a XAML handler on that same element never runs;
-//   * while armed, the view owns the touch - it tracks the pointer and swallows the moves, and the
-//     list's scroll gesture recognizers are put aside for the duration (see SuspendListScrollGestures).
-//     Without that the recognizer claims any movement along the scroll axis, which both ends the drag
-//     early and scrolls the list out from under it;
+//   * while armed, the view owns the touch - it captures the pointer on itself, tracks it and swallows
+//     the moves, and the list's scroll gesture recognizers are put aside for the duration (see
+//     SuspendListScrollGestures). Without that the recognizer claims any movement along the scroll
+//     axis, which both ends the drag early and scrolls the list out from under it. The capture must
+//     not stay on the handle: the list scrolls under the finger (including the drag auto-scroll), so
+//     the dragged row - and with it the handle - can be recycled, and a capture held by a recycled
+//     element is lost, which used to end the drag in the middle of a scroll;
 //   * the drag ends on pointer release, or - since Android can cancel a touch instead of releasing it -
 //     on a lost pointer capture or on the next press.
 public partial class MainView : UserControl
@@ -49,7 +52,7 @@ public partial class MainView : UserControl
     double lockedY = 0;
 
     FlattenedNoteViewModel? mobileDraggedNote = null;
-    Button? mobileDragHandle;
+    IPointer? mobileDragPointer;
     Point mobileDragLastPos;
     readonly List<(InputElement Host, ScrollGestureRecognizer Recognizer)> suspendedScrollGestures = new();
 
@@ -99,16 +102,22 @@ public partial class MainView : UserControl
             return;
 
         mobileDraggedNote = draggedViewModel;
-        mobileDragHandle = dragHandle;
+        mobileDragPointer = e.Pointer;
         mobileDragLastPos = e.GetPosition(this);
         disableScrolling = true;
         lockedY = scrollViewer?.Offset.Y ?? 0;
 
         SuspendListScrollGestures();
 
+        // Capture on the view, not on the handle (the pointer was implicitly captured by whatever was
+        // hit): the list scrolls under the finger while dragging - especially with the auto-scroll - so
+        // the dragged row, and the handle with it, can be recycled. A capture held by a detached element
+        // is lost, which used to abort the drag mid-scroll.
+        e.Pointer.Capture(this);
+
         // PointerCaptureLost is a direct event, so it has to be observed on the element holding the
-        // capture rather than on the view.
-        dragHandle.AddHandler(InputElement.PointerCaptureLostEvent, OnDragHandleCaptureLost);
+        // capture - which is now the view.
+        this.AddHandler(InputElement.PointerCaptureLostEvent, OnDragPointerCaptureLost);
     }
 
     static Button? FindDragHandleButton(object? source) =>
@@ -140,8 +149,9 @@ public partial class MainView : UserControl
         e.Handled = true;
     }
 
-    // Android can cancel a touch instead of releasing it, so a lost capture ends the drag too.
-    private void OnDragHandleCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    // Android can cancel a touch instead of releasing it, so a lost capture ends the drag too. (A
+    // recycled row cannot cause this anymore: the view holds the capture, see OnDragReordering_PointerPressed.)
+    private void OnDragPointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
         if (mobileDraggedNote == null)
             return;
@@ -167,8 +177,8 @@ public partial class MainView : UserControl
         if (Globals.IsDesktop || mobileDraggedNote == null)
             return;
 
-        // Not marked handled: the handle still needs the release to clear its pressed state. The drag
-        // state is cleared here, so the second (bubble) pass of this handler is a no-op.
+        // Not marked handled: everything else that reacts to a release (e.g. the window border) still
+        // needs to see it. The drag state is cleared here, so the second (bubble) pass is a no-op.
         FinishMobileDrag(e.GetPosition(this));
     }
 
@@ -178,9 +188,15 @@ public partial class MainView : UserControl
     {
         var draggedNote = mobileDraggedNote;
         mobileDraggedNote = null;
+
+        // Unhook before releasing the capture: releasing it raises PointerCaptureLost, which must not
+        // re-enter this method.
+        UnhookDragPointerCapture();
+        mobileDragPointer?.Capture(null);
+        mobileDragPointer = null;
+
         disableScrolling = false;
         EndDragAutoScroll();
-        UnhookDragHandleCapture();
         RestoreListScrollGestures();
         if (draggedNote == null)
             return;
@@ -206,14 +222,8 @@ public partial class MainView : UserControl
             .OfType<FlattenedNoteViewModel>()
             .FirstOrDefault();
 
-    void UnhookDragHandleCapture()
-    {
-        if (mobileDragHandle == null)
-            return;
-
-        mobileDragHandle.RemoveHandler(InputElement.PointerCaptureLostEvent, OnDragHandleCaptureLost);
-        mobileDragHandle = null;
-    }
+    void UnhookDragPointerCapture() =>
+        this.RemoveHandler(InputElement.PointerCaptureLostEvent, OnDragPointerCaptureLost);
 
     // Takes the notes list's scroll gesture recognizers out of play for the duration of a drag.
     //
