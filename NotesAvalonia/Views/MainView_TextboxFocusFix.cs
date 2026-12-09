@@ -44,6 +44,12 @@ public partial class MainView
     bool reassertScheduled;
     int reassertAttempts;
 
+    // True while the caret changes caused by a pointer or key press are still being handled. Those
+    // changes are the user's own doing, so a caret at position 0 is real and must be remembered;
+    // without this the watchdog keeps treating 0 as "lost caret" and restores the previous position,
+    // which makes the start of a note unreachable on desktop (see RememberCaret / ReassertEditingState).
+    bool caretInputInProgress;
+
     // Wires up the focus/caret handling. Called once from the Loaded handler.
     void InitTextboxFocusFix()
     {
@@ -64,6 +70,8 @@ public partial class MainView
         this.AddHandler(TextBox.TextChangedEvent, OnNoteTextChanged, RoutingStrategies.Bubble);
         this.AddHandler(InputElement.KeyUpEvent, OnNoteKeyUp, RoutingStrategies.Bubble);
         this.AddHandler(InputElement.PointerReleasedEvent, OnNotePointerUp, RoutingStrategies.Bubble);
+        // Key presses (arrows, Home/End, ...) move the caret; mark those changes as user input.
+        this.AddHandler(InputElement.KeyDownEvent, OnNoteCaretKeyDown, RoutingStrategies.Tunnel);
 
         bool panelCacheApplied = false;
         LayoutUpdated += (s, e) =>
@@ -84,6 +92,23 @@ public partial class MainView
 
     // Called on every pointer press on the view (see MainView_PointerPressed).
     void NotifyPointerPressed() => lastPointerPressedAt = DateTime.Now;
+
+    // A key press aimed at a note's TextBox can move its caret (arrows, Home/End, edits).
+    void OnNoteCaretKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Source is TextBox { DataContext: FlattenedNoteViewModel })
+            MarkCaretInput();
+    }
+
+    // Marks the caret changes made during the current input event as the user's own doing, so position
+    // 0 is accepted as a real caret (see RememberCaret). Cleared at Normal priority: after the input
+    // event (and the caret assignment it causes, which happens synchronously) but before the next
+    // render/layout pass, whose relayout-driven caret resets must not be mistaken for user input.
+    void MarkCaretInput()
+    {
+        caretInputInProgress = true;
+        Dispatcher.UIThread.Post(() => caretInputInProgress = false, DispatcherPriority.Normal);
+    }
 
     // Defocusing is not something Avalonia does on its own: a press on the background, the window
     // border or a finished note leaves the focused TextBox focused, and so does clicking away from the
@@ -211,14 +236,15 @@ public partial class MainView
     }
 
     // The caret moved on the box we are editing - this is the fresh position for the keystroke that
-    // may have just caused a wrap-driven relayout.
+    // may have just caused a wrap-driven relayout. A caret the user just moved to (0 included) is
+    // authoritative while the input event that caused it is still being handled.
     void OnEditingTextBoxPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
         if (e.Property != TextBox.CaretIndexProperty)
             return;
         if (sender is not TextBox { IsFocused: true } textBox)
             return;
-        RememberCaret(textBox);
+        RememberCaret(textBox, trustCaretZero: caretInputInProgress);
     }
 
     bool IsEditingNote(TextBox textBox) =>
@@ -226,15 +252,18 @@ public partial class MainView
         && textBox.DataContext is FlattenedNoteViewModel vm
         && vm.EffectiveNote.Id == noteId;
 
-    // A caret of 0 is what a box reports once it is torn down or freshly re-realized, so it is never
-    // trusted; anything else is the user's real position. Whether the caret sat at the end of the text
-    // is remembered too, so forward typing can follow the end as the text grows.
-    void RememberCaret(TextBox textBox)
+    // A caret of 0 is what a box reports once it is torn down or freshly re-realized, so it is not
+    // trusted in general; anything else is the user's real position. A 0 the user moved to themselves
+    // (Home/End/Left, or a click at the start) passes trustCaretZero and is remembered - otherwise the
+    // watchdog would keep restoring the previous position and position 0 would be unreachable.
+    // Whether the caret sat at the end of the text is remembered too, so forward typing can follow the
+    // end as the text grows.
+    void RememberCaret(TextBox textBox, bool trustCaretZero = false)
     {
         if (!IsEditingNote(textBox))
             return;
         int caret = textBox.CaretIndex;
-        if (caret <= 0)
+        if (caret < 0 || (caret == 0 && !trustCaretZero))
             return;
         editingCaret = caret;
         editingCaretAtEnd = caret >= (textBox.Text?.Length ?? 0);

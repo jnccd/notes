@@ -117,6 +117,11 @@ public partial class MainView : UserControl
     {
         NotifyPointerPressed();
 
+        // A press inside a note moves the caret to the clicked position (position 0 included), so the
+        // caret changes it causes must be treated as the user's own (see RememberCaret).
+        if (IsPressInsideTextBox(e.Source))
+            MarkCaretInput();
+
         foreach (var fnvm in viewModel?.FlattenedNoteVMs ?? [])
         {
             fnvm.NotTemporarilyUnHidden = true;
