@@ -24,8 +24,6 @@ public partial class MainView
     Button? connectionButton;
     TextBlock? connectionLabel;
     Border? connectionHost;
-    Grid? rootGrid;
-    Border? windowBorder;
     MainViewModel? subscribedViewModel;
     bool topBarInitialized;
 
@@ -43,8 +41,6 @@ public partial class MainView
         connectionButton = this.FindControl<Button>("ConnectionButton");
         connectionLabel = connectionButton?.Content as TextBlock;
         connectionHost = this.FindControl<Border>("ConnectionHost");
-        rootGrid = this.FindControl<Grid>("Root");
-        windowBorder = this.FindControl<Border>("WindowBorder");
 
         // The host is what tells the label how much room there is; the button itself is only as wide
         // as its content (a stretched button would show a hover rectangle across the whole top bar).
@@ -87,6 +83,7 @@ public partial class MainView
             case nameof(MainViewModel.BackgroundColorR):
             case nameof(MainViewModel.BackgroundColorG):
             case nameof(MainViewModel.BackgroundColorB):
+            case nameof(MainViewModel.BackgroundColorA):
                 ApplyBackgroundColor();
                 break;
         }
@@ -147,11 +144,9 @@ public partial class MainView
         if (DataContext is not MainViewModel viewModel)
             return;
 
-        var brush = new SolidColorBrush(viewModel.BackgroundColor);
-        if (rootGrid != null)
-            rootGrid.Background = brush;
-        if (windowBorder != null)
-            windowBorder.BorderBrush = brush;
+        // One brush resource drives both the window frame (BorderBrush) and the note area
+        // (Background) in XAML; replacing it updates every DynamicResource reference at once.
+        Resources["NoteBackgroundBrush"] = new SolidColorBrush(viewModel.BackgroundColor);
     }
 
     // Sliders repaint live; the value is stored once the flyout closes instead of on every tick.

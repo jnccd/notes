@@ -21,6 +21,9 @@
         <converters:TextBoxDoneGridAlignmentConverter x:Key="TextBoxDoneGridAlignmentConverter" />
         <converters:TextBoxDoneRectangleFillConverter x:Key="TextBoxDoneRectangleFillConverter" />
         <converters:TextBoxDoneOpacityConverter x:Key="TextBoxDoneOpacityConverter" />
+        <!-- The note background color, shared by everything that should follow it. Replaced by
+        MainView_TopBar.ApplyBackgroundColor. -->
+        <SolidColorBrush x:Key="NoteBackgroundBrush" Color="#E7DE67" />
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -53,14 +56,23 @@
 
     <LayoutTransformControl LayoutTransform="scale(1)">
 
-        <Border
-            Name="WindowBorder"
-            BorderBrush="#E7DE67"
-            BorderThickness="12"
-            Cursor="SizeAll"
-            PointerMoved="Border_PointerMoved"
-            PointerPressed="WindowBorder_PointerPressed"
-            PointerReleased="WindowBorder_PointerReleased">
+        <Panel>
+            <!-- Rounded window background as an explicit shape layer: a Border's Background is inset
+                 by its border thickness, and the Window.Clip is not honoured on every compositor
+                 path, so the rounded shape lives on its own borderless element. -->
+            <Border
+                Name="WindowBackground"
+                Background="{DynamicResource NoteBackgroundBrush}"
+                IsHitTestVisible="False" />
+            <Border
+                Name="WindowBorder"
+                Background="Transparent"
+                BorderBrush="Transparent"
+                BorderThickness="12"
+                Cursor="SizeAll"
+                PointerMoved="Border_PointerMoved"
+                PointerPressed="WindowBorder_PointerPressed"
+                PointerReleased="WindowBorder_PointerReleased">
             <Border.ContextMenu>
                 <ContextMenu Cursor="Arrow">
                     <MenuItem Click="Border_ContextMenu_Close_Click" Header="Close" />
@@ -68,13 +80,8 @@
             </Border.ContextMenu>
             <Grid
                 x:Name="Root"
-                Background="#E7DE67"
                 Cursor="Arrow"
                 RowDefinitions="Auto, *, Auto">
-                <Grid.RenderTransform>
-                    <!--  Fixes border around grid  -->
-                    <ScaleTransform ScaleX="1.005" ScaleY="1.005" />
-                </Grid.RenderTransform>
 
                 <!-- Top bar: trash on the far left, options on the far right, the connection button
                 centered between them (and taking all the space in between, so the text can
@@ -273,6 +280,18 @@
                                     Width="250"
                                     Margin="5,2"
                                     Spacing="6">
+                                    <!-- Compact sliders: the Fluent Slider template reserves 15px above and
+                                    below the track and insists on a 32px minimum height, which clipped
+                                    its 20px thumb in this flyout. These resource overrides shrink the
+                                    reserved space and the thumb so the sliders fit in 24px. -->
+                                    <StackPanel.Resources>
+                                        <GridLength x:Key="SliderPreContentMargin">4</GridLength>
+                                        <GridLength x:Key="SliderPostContentMargin">4</GridLength>
+                                        <x:Double x:Key="SliderHorizontalHeight">24</x:Double>
+                                        <x:Double x:Key="SliderHorizontalThumbWidth">16</x:Double>
+                                        <x:Double x:Key="SliderHorizontalThumbHeight">16</x:Double>
+                                        <CornerRadius x:Key="SliderThumbCornerRadius">8</CornerRadius>
+                                    </StackPanel.Resources>
                                     <TextBlock FontWeight="Bold" Text="Options" />
                                     <TextBlock Text="Note background color" />
                                     <StackPanel Orientation="Horizontal" Spacing="4">
@@ -334,30 +353,55 @@
                                             Command="{Binding SetBackgroundColorCommand}"
                                             CommandParameter="#F3E7C8" />
                                     </StackPanel>
-                                    <StackPanel Spacing="2">
-                                        <Grid ColumnDefinitions="14,*">
-                                            <TextBlock Text="R" />
+                                    <StackPanel Spacing="0">
+                                        <Grid ColumnDefinitions="16,*">
+                                            <TextBlock
+                                                Text="R"
+                                                VerticalAlignment="Center" />
                                             <Slider
                                                 Grid.Column="1"
+                                                Height="24"
+                                                MinHeight="0"
                                                 Minimum="0"
                                                 Maximum="255"
                                                 Value="{Binding BackgroundColorR, Mode=TwoWay}" />
                                         </Grid>
-                                        <Grid ColumnDefinitions="14,*">
-                                            <TextBlock Text="G" />
+                                        <Grid ColumnDefinitions="16,*">
+                                            <TextBlock
+                                                Text="G"
+                                                VerticalAlignment="Center" />
                                             <Slider
                                                 Grid.Column="1"
+                                                Height="24"
+                                                MinHeight="0"
                                                 Minimum="0"
                                                 Maximum="255"
                                                 Value="{Binding BackgroundColorG, Mode=TwoWay}" />
                                         </Grid>
-                                        <Grid ColumnDefinitions="14,*">
-                                            <TextBlock Text="B" />
+                                        <Grid ColumnDefinitions="16,*">
+                                            <TextBlock
+                                                Text="B"
+                                                VerticalAlignment="Center" />
                                             <Slider
                                                 Grid.Column="1"
+                                                Height="24"
+                                                MinHeight="0"
                                                 Minimum="0"
                                                 Maximum="255"
                                                 Value="{Binding BackgroundColorB, Mode=TwoWay}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="16,*">
+                                            <TextBlock
+                                                Text="A"
+                                                ToolTip.Tip="Transparency: 255 = solid, 0 = invisible"
+                                                VerticalAlignment="Center" />
+                                            <Slider
+                                                Grid.Column="1"
+                                                Height="24"
+                                                MinHeight="0"
+                                                Minimum="0"
+                                                Maximum="255"
+                                                Value="{Binding BackgroundColorA, Mode=TwoWay}" />
                                         </Grid>
                                     </StackPanel>
                                     <StackPanel
@@ -688,6 +732,7 @@
                     TextWrapping="Wrap" />
             </Grid>
         </Border>
+        </Panel>
 
     </LayoutTransformControl>
 

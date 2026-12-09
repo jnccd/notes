@@ -925,19 +925,28 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private double _backgroundColorB;
 
-    /// <summary>Swatch shown in the options flyout; kept in sync with the three components.</summary>
+    /// <summary>Alpha component of the note background (0 = invisible, 255 = solid).</summary>
+    [ObservableProperty]
+    private double _backgroundColorA = DefaultBackgroundColor.A;
+
+    /// <summary>Swatch shown in the options flyout; kept in sync with the four components.</summary>
     [ObservableProperty]
     private SolidColorBrush _backgroundPreviewBrush = new(DefaultBackgroundColor);
 
-    /// <summary>The background color the three components currently describe.</summary>
+    /// <summary>The background color the components currently describe.</summary>
     public Color BackgroundColor =>
-        Color.FromRgb(ToColorComponent(BackgroundColorR), ToColorComponent(BackgroundColorG), ToColorComponent(BackgroundColorB));
+        Color.FromArgb(
+            ToColorComponent(BackgroundColorA),
+            ToColorComponent(BackgroundColorR),
+            ToColorComponent(BackgroundColorG),
+            ToColorComponent(BackgroundColorB));
 
     static byte ToColorComponent(double value) => (byte)Math.Clamp((int)Math.Round(value), 0, 255);
 
     partial void OnBackgroundColorRChanged(double value) => OnBackgroundComponentsChanged();
     partial void OnBackgroundColorGChanged(double value) => OnBackgroundComponentsChanged();
     partial void OnBackgroundColorBChanged(double value) => OnBackgroundComponentsChanged();
+    partial void OnBackgroundColorAChanged(double value) => OnBackgroundComponentsChanged();
 
     // The view repaints the window and the notes background from BackgroundColor whenever one of the
     // components changes; the preview swatch is updated here so it follows the sliders directly.
@@ -949,6 +958,7 @@ public partial class MainViewModel : ViewModelBase
 
     void SetBackgroundColorValues(Color color)
     {
+        BackgroundColorA = color.A;
         BackgroundColorR = color.R;
         BackgroundColorG = color.G;
         BackgroundColorB = color.B;
@@ -987,12 +997,14 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Loads the stored background color. A color with no alpha is what a config written before this
-    /// setting existed (or an unset struct) holds, so it means "use the default yellow".
+    /// Loads the stored background color. An all-zero color is the "never set" value (a deliberately
+    /// fully transparent color still has non-zero RGB, e.g. #00E7DE67), so only that means "use the
+    /// default yellow".
     /// </summary>
     void LoadBackgroundColor()
     {
         var stored = Config.Data.BackColor;
-        SetBackgroundColorValues(stored.A == 0 ? DefaultBackgroundColor : stored);
+        bool unset = stored.A == 0 && stored.R == 0 && stored.G == 0 && stored.B == 0;
+        SetBackgroundColorValues(unset ? DefaultBackgroundColor : stored);
     }
 }

@@ -390,9 +390,6 @@ public partial class MainView : UserControl
     private void Handle_Communicator_On_MainView_Loaded(object? sender, RoutedEventArgs e)
     {
         LoadConfig();
-        Notes.Interface.Logger.WriteLine(
-            $"[Startup] Workspace '{Config.Data.EffectiveUserKey}' with " +
-            $"{Config.Data.CurrentUsersNotePayload()?.Notes.Count ?? -1} note(s)", Notes.Interface.LogLevel.Info);
 
         Task.Run(() =>
         {
@@ -470,7 +467,6 @@ public partial class MainView : UserControl
             var server = viewModel?.LoginServerUri;
             var username = viewModel?.LoginServerUsername;
             var password = viewModel?.LoginPassword;
-            Notes.Interface.Logger.WriteLine($"[Login] Click: previous='{Config.Data.Username ?? "(none)"}', entered='{username ?? "(none)"}'", Notes.Interface.LogLevel.Info);
             if (string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
                 popupManager?.Show("Login Error", "Please fill in all fields.");
@@ -493,9 +489,6 @@ public partial class MainView : UserControl
             // nothing on the server, and the notes disappeared on the next start.
             LoadConfig();
             SaveConfig(false);
-            Notes.Interface.Logger.WriteLine(
-                $"[Login] Reloaded view: user='{Config.Data.EffectiveUserKey}', " +
-                $"notes={Config.Data.CurrentUsersNotePayload()?.Notes.Count ?? -1}", Notes.Interface.LogLevel.Info);
 
             if (!string.Equals(previousUser, username, StringComparison.Ordinal))
                 SwitchToUser(previousUser, username);
@@ -516,7 +509,6 @@ public partial class MainView : UserControl
     void SwitchToUser(string? previousUser, string newUser)
     {
         bool wasAnonymous = string.IsNullOrWhiteSpace(previousUser);
-        Notes.Interface.Logger.WriteLine($"[Login] Fetching payload for '{newUser}'", Notes.Interface.LogLevel.Info);
 
         Task.Run(() =>
         {
@@ -536,19 +528,14 @@ public partial class MainView : UserControl
                     Thread.Sleep(500);
             }
 
-            Notes.Interface.Logger.WriteLine(
-                $"[Login] Fetched {(serverPayload != null ? serverPayload.Notes.Count.ToString() : "nothing")} note(s) for '{newUser}'",
-                Notes.Interface.LogLevel.Info);
             Dispatcher.UIThread.Post(() => ApplyUserSwitch(wasAnonymous, serverPayload));
         });
     }
 
     void ApplyUserSwitch(bool wasAnonymous, Payload? serverPayload)
     {
-        int localNotes = -1;
         lock (Config.Data)
         {
-            localNotes = Config.Data.CurrentUsersNotePayload()?.Notes.Count ?? -1;
             var anonymous = Config.Data.NotePayloadOfUser.TryGetValue(ConfigData.AnonymousUserKey, out var entry)
                 ? entry
                 : null;
@@ -569,15 +556,13 @@ public partial class MainView : UserControl
                     targetPayload.SaveTime = DateTime.Now;
                     anonymous.NotePayload.Notes = [];
                     anonymous.UnsyncedChanges.Clear();
+                    Notes.Interface.Logger.WriteLine(
+                        $"[Login] Adopted {targetPayload.Notes.Count} note(s) from the no-user workspace into {Config.Data.Username}",
+                        Notes.Interface.LogLevel.Info);
                     QueueMigrationAdds(targetPayload.Notes);
                 }
             }
         }
-
-        Notes.Interface.Logger.WriteLine(
-            $"[Login] Switching view to {Config.Data.Username}: local={localNotes} note(s), " +
-            $"server={(serverPayload != null ? serverPayload.Notes.Count.ToString() : "unavailable")}",
-            Notes.Interface.LogLevel.Info);
 
         // Rebuild from the new user's payload before applying anything from the server: the view is
         // still showing the previous user's notes, and merging a server payload into that tree would

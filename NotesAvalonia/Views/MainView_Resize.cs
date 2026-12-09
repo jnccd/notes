@@ -107,7 +107,7 @@ public partial class MainView : UserControl
             window.Position = new PixelPoint((int)(-deltaX), (int)(-deltaY)) + dragWindowPosSauce;
 
         UpdateInternalUISize(window);
-        UpdateClip(window, width, height);
+        SyncWindowClip(window);
     }
 
     private void UpdateInternalUISize(Window window)
@@ -120,11 +120,21 @@ public partial class MainView : UserControl
         rootBorder!.Height = window.Height * 1.115;
     }
 
-    private void UpdateClip(Window window, double width, double height)
+    /// <summary>
+    /// Rounds the window to the same shape as its background. Derived from the actual client size
+    /// rather than the values of the current resize drag: any size change (custom resize, DPI change,
+    /// restore from config) must re-sync it, otherwise a stale clip that is larger than the window
+    /// stops rounding the corners.
+    /// </summary>
+    void SyncWindowClip(Window window)
     {
+        var size = window.ClientSize;
+        if (size.Width <= 0 || size.Height <= 0)
+            return;
+
         window.Clip = new Avalonia.Media.RectangleGeometry
         {
-            Rect = new Avalonia.Rect(0, 0, width, height),
+            Rect = new Avalonia.Rect(0, 0, size.Width, size.Height),
             RadiusX = Globals.WindowBorderRadius,
             RadiusY = Globals.WindowBorderRadius
         };

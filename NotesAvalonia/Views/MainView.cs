@@ -43,15 +43,23 @@ public partial class MainView : UserControl
         if (layoutTransformControl != null)
             layoutTransformControl.LayoutTransform = new Avalonia.Media.ScaleTransform(Globals.LayoutScale, Globals.LayoutScale);
 
+        var windowBorder = this.GetLogicalDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(x => x.Name == "WindowBorder");
+
+        // The rounded window background is its own borderless layer ("WindowBackground"): the
+        // Window.Clip is not honoured on every compositor path, and a Border's Background is inset
+        // by its border thickness. The radius is divided by the UI scale because the layout
+        // transform scales the layer again.
+        var windowBackground = this.GetLogicalDescendants()
+            .OfType<Border>()
+            .FirstOrDefault(x => x.Name == "WindowBackground");
+        if (windowBackground != null)
+            windowBackground.CornerRadius = new CornerRadius(Globals.WindowBorderRadius / Globals.LayoutScale);
+
         // Mobile: don't show the window border's context menu (Close) on long-press
-        if (!Globals.IsDesktop)
-        {
-            var windowBorder = this.GetLogicalDescendants()
-                .OfType<Border>()
-                .FirstOrDefault(x => x.Name == "WindowBorder");
-            if (windowBorder != null)
-                windowBorder.ContextMenu = null;
-        }
+        if (!Globals.IsDesktop && windowBorder != null)
+            windowBorder.ContextMenu = null;
     }
 
     private void MainView_Loaded(object? sender, RoutedEventArgs e)
@@ -62,6 +70,20 @@ public partial class MainView : UserControl
             if (DataContext is MainViewModel model)
                 model.AddDebugText($"Failed to show popup: {ex} {ex.StackTrace}");
         }, window, this.FindControl<Border>("WindowBorder"));
+
+        // Keep the rounded window clip in sync with the real client size: it is what gives the
+        // window its rounded shape, so a stale clip (for example from the size stored in the config)
+        // makes the corners square.
+        if (window is Window mainWindow)
+        {
+            mainWindow.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == TopLevel.ClientSizeProperty)
+                    SyncWindowClip(mainWindow);
+            };
+            SyncWindowClip(mainWindow);
+        }
+
         Handle_Communicator_On_MainView_Loaded(sender, e);
 
         // Handler

@@ -55,6 +55,12 @@ public partial class CrossPlatformAvaloniaApp : Application
                 ShowInTaskbar = false,
                 Title = "Notes",
                 WindowDecorations = WindowDecorations.None,
+                // Needed for the background color's alpha to show the desktop through the window:
+                // the window itself must not paint an opaque background, and the platform has to be
+                // asked for a transparent top level (Windows composites it with DWM behind the
+                // window). The content draws the semi-transparent note background on top.
+                Background = Avalonia.Media.Brushes.Transparent,
+                TransparencyLevelHint = new[] { Avalonia.Controls.WindowTransparencyLevel.Transparent },
                 Clip = new Avalonia.Media.RectangleGeometry
                 {
                     Rect = new Avalonia.Rect(0, 0, configWidth, configHeight),
