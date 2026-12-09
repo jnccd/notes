@@ -110,7 +110,7 @@
                                 <StackPanel
                                     Width="330"
                                     Margin="5,2"
-                                    Spacing="4">
+                                    Spacing="1">
                                     <TextBlock FontWeight="Bold" Text="Deleted notes" />
                                     <TextBlock
                                         FontSize="11"
@@ -140,6 +140,7 @@
                                                             </StackPanel>
                                                             <Button
                                                                 Grid.Column="1"
+                                                                Margin="0,0,14,0"
                                                                 Padding="6,1"
                                                                 VerticalAlignment="Center"
                                                                 Click="RestoreTrashEntry_Click"
