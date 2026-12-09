@@ -58,8 +58,8 @@
 
         <Panel>
             <!-- Rounded window background as an explicit shape layer: a Border's Background is inset
-                 by its border thickness, and the Window.Clip is not honoured on every compositor
-                 path, so the rounded shape lives on its own borderless element. -->
+            by its border thickness, and the Window.Clip is not honoured on every compositor
+            path, so the rounded shape lives on its own borderless element. -->
             <Border
                 Name="WindowBackground"
                 Background="{DynamicResource NoteBackgroundBrush}"
@@ -73,665 +73,684 @@
                 PointerMoved="Border_PointerMoved"
                 PointerPressed="WindowBorder_PointerPressed"
                 PointerReleased="WindowBorder_PointerReleased">
-            <Border.ContextMenu>
-                <ContextMenu Cursor="Arrow">
-                    <MenuItem Click="Border_ContextMenu_Close_Click" Header="Close" />
-                </ContextMenu>
-            </Border.ContextMenu>
-            <Grid
-                x:Name="Root"
-                Cursor="Arrow"
-                RowDefinitions="Auto, *, Auto">
-
-                <!-- Top bar: trash on the far left, options on the far right, the connection button
-                centered between them (and taking all the space in between, so the text can
-                shorten itself instead of pushing the side buttons away). -->
+                <Border.ContextMenu>
+                    <ContextMenu Cursor="Arrow">
+                        <MenuItem Click="Border_ContextMenu_Close_Click" Header="Close" />
+                    </ContextMenu>
+                </Border.ContextMenu>
                 <Grid
-                    Grid.Row="0"
-                    ColumnDefinitions="Auto,*,Auto"
-                    RowDefinitions="Auto,Auto">
-                    <Button
-                        Name="TrashButton"
-                        Grid.Row="0"
-                        Grid.Column="0"
-                        Padding="2,1,0,1"
-                        Margin="6,0,0,0"
-                        VerticalAlignment="Center"
-                        Background="Transparent"
-                        Click="TrashButton_Click"
-                        ToolTip.Tip="Deleted notes">
-                        <Path
-                            Width="18"
-                            Height="18"
-                            Margin="0,0,0,3"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Data="F1 M56,4H40c0-2.211-1.789-4-4-4h-8c-2.211,0-4,1.789-4,4H8C5.789,4,4,5.789,4,8v5c0,0.553,0.447,1,1,1h54c0.553,0,1-0.447,1-1V8C60,5.789,58.211,4,56,4z M20,24c-0.553,0-1,0.447-1,1v26c0,0.553,0.447,1,1,1s1-0.447,1-1V25C21,24.447,20.553,24,20,24z M32,24c-0.553,0-1,0.447-1,1v26c0,0.553,0.447,1,1,1s1-0.447,1-1V25C33,24.447,32.553,24,32,24z M44,24c-0.553,0-1,0.447-1,1v26c0,0.553,0.447,1,1,1s1-0.447,1-1V25C45,24.447,44.553,24,44,24z M9,16H7v44c0,2.211,1.789,4,4,4h42c2.211,0,4-1.789,4-4V16h-2H9z M23,51c0,1.657-1.343,3-3,3s-3-1.343-3-3V25c0-1.657,1.343-3,3-3s3,1.343,3,3V51z M35,51c0,1.657-1.343,3-3,3s-3-1.343-3-3V25c0-1.657,1.343-3,3-3s3,1.343,3,3V51z M47,51c0,1.657-1.343,3-3,3s-3-1.343-3-3V25c0-1.657,1.343-3,3-3s3,1.343,3,3V51z"
-                            Fill="Black"
-                            Stretch="Uniform" />
-                        <Button.Flyout>
-                            <Flyout
-                                OverlayDismissEventPassThrough="False"
-                                Placement="BottomEdgeAlignedLeft"
-                                ShowMode="Standard">
-                                <StackPanel
-                                    Width="330"
-                                    Margin="5,2"
-                                    Spacing="1">
-                                    <TextBlock FontWeight="Bold" Text="Deleted notes" />
-                                    <TextBlock
-                                        FontSize="11"
-                                        Foreground="#555555"
-                                        Text="{Binding TrashStatus}"
-                                        TextWrapping="Wrap" />
-                                    <ScrollViewer MaxHeight="360">
-                                        <ItemsControl ItemsSource="{Binding TrashEntries}">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate DataType="vm:TrashEntryViewModel">
-                                                    <Border
-                                                        Margin="0,2"
-                                                        Padding="2,3"
-                                                        BorderBrush="#33888888"
-                                                        BorderThickness="0,0,0,1">
-                                                        <Grid ColumnDefinitions="*,Auto">
-                                                            <StackPanel Grid.Column="0" Spacing="1">
-                                                                <TextBlock
-                                                                    FontSize="12"
-                                                                    Text="{Binding Preview}"
-                                                                    TextTrimming="CharacterEllipsis"
-                                                                    TextWrapping="NoWrap" />
-                                                                <TextBlock
-                                                                    FontSize="10"
-                                                                    Foreground="#555555"
-                                                                    Text="{Binding Details}" />
-                                                            </StackPanel>
-                                                            <Button
-                                                                Grid.Column="1"
-                                                                Margin="0,0,14,0"
-                                                                Padding="6,1"
-                                                                VerticalAlignment="Center"
-                                                                Click="RestoreTrashEntry_Click"
-                                                                Content="Restore"
-                                                                IsEnabled="{Binding !Restoring}" />
-                                                        </Grid>
-                                                    </Border>
-                                                </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </ScrollViewer>
-                                </StackPanel>
-                            </Flyout>
-                        </Button.Flyout>
-                    </Button>
+                    x:Name="Root"
+                    Cursor="Arrow"
+                    RowDefinitions="Auto, *, Auto">
 
-                    <Border
-                        Name="ConnectionHost"
+                    <!-- Top bar: trash on the far left, options on the far right, the connection button
+                    centered between them (and taking all the space in between, so the text can
+                    shorten itself instead of pushing the side buttons away). -->
+                    <Grid
                         Grid.Row="0"
-                        Grid.Column="1">
+                        Height="20"
+                        ColumnDefinitions="Auto,*,Auto"
+                        RowDefinitions="Auto,Auto">
                         <Button
-                            Name="ConnectionButton"
-                            Padding="5,1"
-                            HorizontalAlignment="Center"
-                            Background="Transparent">
-                            <!-- The text is set from code-behind so it can drop the "Connected to" prefix
-                            before it is trimmed with "..." on a narrow window. -->
-                            <TextBlock
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="NoWrap" />
+                            Name="TrashButton"
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            Padding="2,1,0,1"
+                            Margin="6,0,0,0"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            Click="TrashButton_Click"
+                            ToolTip.Tip="Deleted notes">
+                            <Button.RenderTransform>
+                                <TransformGroup>
+                                    <TranslateTransform X="1" Y="-2" />
+                                    <ScaleTransform ScaleX="1.2" ScaleY="1.2" />
+                                </TransformGroup>
+                            </Button.RenderTransform>
+                            <Path
+                                Width="14"
+                                Height="14"
+                                Margin="0,0,0,3"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Data="F1 M56,4H40c0-2.211-1.789-4-4-4h-8c-2.211,0-4,1.789-4,4H8C5.789,4,4,5.789,4,8v5c0,0.553,0.447,1,1,1h54c0.553,0,1-0.447,1-1V8C60,5.789,58.211,4,56,4z M20,24c-0.553,0-1,0.447-1,1v26c0,0.553,0.447,1,1,1s1-0.447,1-1V25C21,24.447,20.553,24,20,24z M32,24c-0.553,0-1,0.447-1,1v26c0,0.553,0.447,1,1,1s1-0.447,1-1V25C33,24.447,32.553,24,32,24z M44,24c-0.553,0-1,0.447-1,1v26c0,0.553,0.447,1,1,1s1-0.447,1-1V25C45,24.447,44.553,24,44,24z M9,16H7v44c0,2.211,1.789,4,4,4h42c2.211,0,4-1.789,4-4V16h-2H9z M23,51c0,1.657-1.343,3-3,3s-3-1.343-3-3V25c0-1.657,1.343-3,3-3s3,1.343,3,3V51z M35,51c0,1.657-1.343,3-3,3s-3-1.343-3-3V25c0-1.657,1.343-3,3-3s3,1.343,3,3V51z M47,51c0,1.657-1.343,3-3,3s-3-1.343-3-3V25c0-1.657,1.343-3,3-3s3,1.343,3,3V51z"
+                                Fill="Black"
+                                Stretch="Uniform" />
                             <Button.Flyout>
-                                <Flyout OverlayDismissEventPassThrough="False" ShowMode="Standard">
+                                <Flyout
+                                    OverlayDismissEventPassThrough="False"
+                                    Placement="BottomEdgeAlignedLeft"
+                                    ShowMode="Standard">
+                                    <StackPanel
+                                        Width="330"
+                                        Margin="5,2"
+                                        Spacing="1">
+                                        <TextBlock FontWeight="Bold" Text="Deleted notes" />
+                                        <TextBlock
+                                            FontSize="11"
+                                            Foreground="#555555"
+                                            Text="{Binding TrashStatus}"
+                                            TextWrapping="Wrap" />
+                                        <ScrollViewer MaxHeight="360">
+                                            <ItemsControl ItemsSource="{Binding TrashEntries}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="vm:TrashEntryViewModel">
+                                                        <Border
+                                                            Margin="0,2"
+                                                            Padding="2,3"
+                                                            BorderBrush="#33888888"
+                                                            BorderThickness="0,0,0,1">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <StackPanel Grid.Column="0" Spacing="1">
+                                                                    <TextBlock
+                                                                        FontSize="12"
+                                                                        Text="{Binding Preview}"
+                                                                        TextTrimming="CharacterEllipsis"
+                                                                        TextWrapping="NoWrap" />
+                                                                    <TextBlock
+                                                                        FontSize="10"
+                                                                        Foreground="#555555"
+                                                                        Text="{Binding Details}" />
+                                                                </StackPanel>
+                                                                <Button
+                                                                    Grid.Column="1"
+                                                                    Margin="0,0,14,0"
+                                                                    Padding="6,1"
+                                                                    VerticalAlignment="Center"
+                                                                    Click="RestoreTrashEntry_Click"
+                                                                    Content="Restore"
+                                                                    IsEnabled="{Binding !Restoring}" />
+                                                            </Grid>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </ScrollViewer>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+
+                        <Border
+                            Name="ConnectionHost"
+                            Grid.Row="0"
+                            Grid.Column="1">
+                            <Button
+                                Name="ConnectionButton"
+                                Padding="5,1"
+                                HorizontalAlignment="Center"
+                                Background="Transparent">
+                                <Button.RenderTransform>
+                                    <TransformGroup>
+                                        <TranslateTransform X="0" Y="-2" />
+                                        <ScaleTransform ScaleX="1" ScaleY="1" />
+                                    </TransformGroup>
+                                </Button.RenderTransform>
+                                <!-- The text is set from code-behind so it can drop the "Connected to" prefix
+                                before it is trimmed with "..." on a narrow window. -->
+                                <TextBlock
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="NoWrap" />
+                                <Button.Flyout>
+                                    <Flyout OverlayDismissEventPassThrough="False" ShowMode="Standard">
+                                        <StackPanel
+                                            Width="250"
+                                            Margin="5,2"
+                                            Spacing="3">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <TextBlock Text="Connect" />
+                                                <Border
+                                                    Width="130"
+                                                    Height="1"
+                                                    HorizontalAlignment="Stretch"
+                                                    Background="Transparent" />
+                                                <TextBlock
+                                                    FontSize="9"
+                                                    Foreground="#1A58C4"
+                                                    Tapped="ShowLogsTextBlock_Click"
+                                                    Text="Show Logs" />
+                                            </StackPanel>
+                                            <TextBox
+                                                Name="UrlTextBox"
+                                                Text="{Binding LoginServerUri}"
+                                                PlaceholderText="URL" />
+                                            <TextBox
+                                                Name="UsernameTextBox"
+                                                Text="{Binding LoginServerUsername}"
+                                                PlaceholderText="Username" />
+                                            <!--  Stops the on-screen keyboard from predicting and learning the
+                                            password: on Android these become TYPE_TEXT_VARIATION_PASSWORD
+                                            plus TYPE_TEXT_FLAG_NO_SUGGESTIONS. Do not add
+                                            ContentType="Password" - that skips the flag branch.  -->
+                                            <TextBox
+                                                Name="PasswordTextBox"
+                                                KeyDown="PasswordTextBox_KeyDown"
+                                                PasswordChar="•"
+                                                Text="{Binding LoginPassword}"
+                                                PlaceholderText="Password"
+                                                TextInputOptions.IsSensitive="True"
+                                                TextInputOptions.ShowSuggestions="False" />
+
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Button
+                                                    Name="RegisterButton"
+                                                    HorizontalAlignment="Left"
+                                                    Background="Transparent"
+                                                    Click="RegisterButton_Click">
+                                                    <TextBlock
+                                                        Foreground="#1A58C4"
+                                                        Text="Register"
+                                                        TextDecorations="Underline" />
+                                                </Button>
+                                                <Border
+                                                    Width="50"
+                                                    Height="1"
+                                                    HorizontalAlignment="Stretch"
+                                                    Background="Transparent" />
+                                                <Button
+                                                    Name="LogoutButton"
+                                                    HorizontalAlignment="Right"
+                                                    Click="LogoutButton_Click"
+                                                    Content="Logout"
+                                                    ToolTip.Tip="Stop syncing and go back to the no-user notes" />
+                                                <Button
+                                                    Name="LoginButton"
+                                                    HorizontalAlignment="Right"
+                                                    Click="LoginButton_Click"
+                                                    Content="Login" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Border>
+
+                        <Button
+                            Name="OptionsButton"
+                            Grid.Row="0"
+                            Grid.Column="2"
+                            Padding="1,1"
+                            Margin="0,0,6,0"
+                            VerticalAlignment="Center"
+                            Background="Transparent"
+                            ToolTip.Tip="Options">
+                            <Button.RenderTransform>
+                                <TransformGroup>
+                                    <TranslateTransform X="-1" Y="-2" />
+                                    <ScaleTransform ScaleX="1.2" ScaleY="1.2" />
+                                </TransformGroup>
+                            </Button.RenderTransform>
+                            <Path
+                                Width="14"
+                                Height="14"
+                                Margin="0,0,0,3"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Data="F0 M 9.2859459,23.919788 C 9.2861889,23.905808 9.1850731,23.125364 9.0612429,22.185471 8.8021246,20.218706 8.8337019,20.28679 7.9934408,19.883174 7.7058338,19.745025 7.1721323,19.431978 6.8074375,19.187519 5.9595065,18.619139 6.001004,18.616961 4.1082099,19.329113 3.2686305,19.645001 2.5411121,19.902741 2.4915023,19.90187 2.4248683,19.900699 0.12953748,16.049639 1.4698048e-4,15.721924 -0.0110852,15.693475 0.62288576,15.201731 1.408972,14.629156 3.1075992,13.391903 2.9697015,13.63883 2.9895337,11.798905 3.008563,10.033487 3.1907103,10.366784 1.4663481,9.0117324 0.76815158,8.4630714 0.18132381,7.9888928 0.16228622,7.9580071 0.1353352,7.9142828 2.5788353,3.912677 2.7039017,3.7957218 2.7203328,3.7803435 3.4736009,4.0694934 4.3778298,4.4382507 6.3942334,5.2605646 6.1553313,5.2466431 7.1881876,4.6020328 7.4709195,4.4255771 7.9892438,4.1483193 8.3400196,3.9858999 9.1425841,3.6142935 9.1151041,3.6706257 9.3507466,1.9139851 9.4594351,1.1037492 9.5680314,0.33869458 9.5920726,0.21386456 c 0.03786,-0.19657255 5.1959884,-0.30693197 5.1925864,-0.1110999 -2.43e-4,0.0139742 0.100873,0.7944239 0.224703,1.73431644 0.259117,1.9667644 0.22754,1.8986812 1.067802,2.3022965 0.287606,0.1381522 0.82002,0.450332 1.183139,0.6937351 0.842462,0.5647163 0.775633,0.5680588 2.669239,-0.1335074 0.861579,-0.3192099 1.606356,-0.5796811 1.65506,-0.5788257 0.165756,0.00292 2.520777,4.1895993 2.411726,4.2874945 -0.05271,0.047318 -0.675174,0.5056365 -1.383249,1.0184813 -1.651623,1.1962346 -1.507167,0.9344486 -1.528679,2.7702776 -0.02108,1.798176 -0.204357,1.458852 1.519856,2.813788 0.698196,0.54866 1.285026,1.022839 1.304063,1.053725 0.02696,0.04372 -2.416549,4.045329 -2.541615,4.162284 -0.01643,0.01537 -0.7697,-0.273771 -1.67393,-0.642528 -2.016403,-0.822314 -1.777501,-0.808392 -2.810356,-0.163783 -0.282732,0.176456 -0.804705,0.455403 -1.159938,0.619883 -0.809393,0.374771 -0.787707,0.327353 -1.028133,2.248022 -0.103492,0.826778 -0.204945,1.55812 -0.225451,1.625201 -0.03393,0.110993 -5.1848784,0.117118 -5.1829501,0.0062 z m 3.6489521,-7.51352 c 1.735608,-0.323035 3.227041,-1.712242 3.622401,-3.37411 C 17.584686,8.7136351 12.120638,5.7243521 8.8196821,8.7990481 5.5186716,11.873798 8.4246796,17.245725 12.934898,16.406268 Z"
+                                Fill="Black"
+                                Stretch="Uniform" />
+                            <Button.Flyout>
+                                <Flyout
+                                    Closed="OptionsFlyout_Closed"
+                                    OverlayDismissEventPassThrough="False"
+                                    Placement="BottomEdgeAlignedRight"
+                                    ShowMode="Standard">
                                     <StackPanel
                                         Width="250"
                                         Margin="5,2"
-                                        Spacing="3">
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <TextBlock Text="Connect" />
-                                            <Border
-                                                Width="130"
-                                                Height="1"
-                                                HorizontalAlignment="Stretch"
-                                                Background="Transparent" />
-                                            <TextBlock
-                                                FontSize="9"
-                                                Foreground="#1A58C4"
-                                                Tapped="ShowLogsTextBlock_Click"
-                                                Text="Show Logs" />
+                                        Spacing="6">
+                                        <!-- Compact sliders: the Fluent Slider template reserves 15px above and
+                                        below the track and insists on a 32px minimum height, which clipped
+                                        its 20px thumb in this flyout. These resource overrides shrink the
+                                        reserved space and the thumb so the sliders fit in 24px. -->
+                                        <StackPanel.Resources>
+                                            <GridLength x:Key="SliderPreContentMargin">4</GridLength>
+                                            <GridLength x:Key="SliderPostContentMargin">4</GridLength>
+                                            <x:Double x:Key="SliderHorizontalHeight">24</x:Double>
+                                            <x:Double x:Key="SliderHorizontalThumbWidth">16</x:Double>
+                                            <x:Double x:Key="SliderHorizontalThumbHeight">16</x:Double>
+                                            <CornerRadius x:Key="SliderThumbCornerRadius">8</CornerRadius>
+                                        </StackPanel.Resources>
+                                        <TextBlock FontWeight="Bold" Text="Options" />
+                                        <TextBlock Text="Note background color" />
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <Button
+                                                Width="26"
+                                                Height="26"
+                                                Padding="0"
+                                                Background="#E7DE67"
+                                                BorderBrush="#888888"
+                                                Command="{Binding SetBackgroundColorCommand}"
+                                                CommandParameter="#E7DE67"
+                                                ToolTip.Tip="Default yellow" />
+                                            <Button
+                                                Width="26"
+                                                Height="26"
+                                                Padding="0"
+                                                Background="#FFFFFF"
+                                                BorderBrush="#888888"
+                                                Command="{Binding SetBackgroundColorCommand}"
+                                                CommandParameter="#FFFFFF" />
+                                            <Button
+                                                Width="26"
+                                                Height="26"
+                                                Padding="0"
+                                                Background="#F2F2F2"
+                                                BorderBrush="#888888"
+                                                Command="{Binding SetBackgroundColorCommand}"
+                                                CommandParameter="#F2F2F2" />
+                                            <Button
+                                                Width="26"
+                                                Height="26"
+                                                Padding="0"
+                                                Background="#DCE9F7"
+                                                BorderBrush="#888888"
+                                                Command="{Binding SetBackgroundColorCommand}"
+                                                CommandParameter="#DCE9F7" />
+                                            <Button
+                                                Width="26"
+                                                Height="26"
+                                                Padding="0"
+                                                Background="#DDF2DC"
+                                                BorderBrush="#888888"
+                                                Command="{Binding SetBackgroundColorCommand}"
+                                                CommandParameter="#DDF2DC" />
+                                            <Button
+                                                Width="26"
+                                                Height="26"
+                                                Padding="0"
+                                                Background="#F7E0EA"
+                                                BorderBrush="#888888"
+                                                Command="{Binding SetBackgroundColorCommand}"
+                                                CommandParameter="#F7E0EA" />
+                                            <Button
+                                                Width="26"
+                                                Height="26"
+                                                Padding="0"
+                                                Background="#F3E7C8"
+                                                BorderBrush="#888888"
+                                                Command="{Binding SetBackgroundColorCommand}"
+                                                CommandParameter="#F3E7C8" />
                                         </StackPanel>
-                                        <TextBox
-                                            Name="UrlTextBox"
-                                            Text="{Binding LoginServerUri}"
-                                            PlaceholderText="URL" />
-                                        <TextBox
-                                            Name="UsernameTextBox"
-                                            Text="{Binding LoginServerUsername}"
-                                            PlaceholderText="Username" />
-                                        <!--  Stops the on-screen keyboard from predicting and learning the
-                                        password: on Android these become TYPE_TEXT_VARIATION_PASSWORD
-                                        plus TYPE_TEXT_FLAG_NO_SUGGESTIONS. Do not add
-                                        ContentType="Password" - that skips the flag branch.  -->
-                                        <TextBox
-                                            Name="PasswordTextBox"
-                                            KeyDown="PasswordTextBox_KeyDown"
-                                            PasswordChar="•"
-                                            Text="{Binding LoginPassword}"
-                                            PlaceholderText="Password"
-                                            TextInputOptions.IsSensitive="True"
-                                            TextInputOptions.ShowSuggestions="False" />
-
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <Button
-                                                Name="RegisterButton"
-                                                HorizontalAlignment="Left"
-                                                Background="Transparent"
-                                                Click="RegisterButton_Click">
+                                        <StackPanel Spacing="0">
+                                            <Grid ColumnDefinitions="16,*">
                                                 <TextBlock
-                                                    Foreground="#1A58C4"
-                                                    Text="Register"
-                                                    TextDecorations="Underline" />
-                                            </Button>
+                                                    Text="R"
+                                                    VerticalAlignment="Center" />
+                                                <Slider
+                                                    Grid.Column="1"
+                                                    Height="24"
+                                                    MinHeight="0"
+                                                    Minimum="0"
+                                                    Maximum="255"
+                                                    Value="{Binding BackgroundColorR, Mode=TwoWay}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="16,*">
+                                                <TextBlock
+                                                    Text="G"
+                                                    VerticalAlignment="Center" />
+                                                <Slider
+                                                    Grid.Column="1"
+                                                    Height="24"
+                                                    MinHeight="0"
+                                                    Minimum="0"
+                                                    Maximum="255"
+                                                    Value="{Binding BackgroundColorG, Mode=TwoWay}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="16,*">
+                                                <TextBlock
+                                                    Text="B"
+                                                    VerticalAlignment="Center" />
+                                                <Slider
+                                                    Grid.Column="1"
+                                                    Height="24"
+                                                    MinHeight="0"
+                                                    Minimum="0"
+                                                    Maximum="255"
+                                                    Value="{Binding BackgroundColorB, Mode=TwoWay}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="16,*">
+                                                <TextBlock
+                                                    Text="A"
+                                                    ToolTip.Tip="Transparency: 255 = solid, 0 = invisible"
+                                                    VerticalAlignment="Center" />
+                                                <Slider
+                                                    Grid.Column="1"
+                                                    Height="24"
+                                                    MinHeight="0"
+                                                    Minimum="0"
+                                                    Maximum="255"
+                                                    Value="{Binding BackgroundColorA, Mode=TwoWay}" />
+                                            </Grid>
+                                        </StackPanel>
+                                        <StackPanel
+                                            Orientation="Horizontal"
+                                            Spacing="8">
                                             <Border
-                                                Width="50"
-                                                Height="1"
-                                                HorizontalAlignment="Stretch"
-                                                Background="Transparent" />
+                                                Width="36"
+                                                Height="22"
+                                                Background="{Binding BackgroundPreviewBrush}"
+                                                BorderBrush="#888888"
+                                                BorderThickness="1"
+                                                CornerRadius="3" />
                                             <Button
-                                                Name="LogoutButton"
-                                                HorizontalAlignment="Right"
-                                                Click="LogoutButton_Click"
-                                                Content="Logout"
-                                                ToolTip.Tip="Stop syncing and go back to the no-user notes" />
-                                            <Button
-                                                Name="LoginButton"
-                                                HorizontalAlignment="Right"
-                                                Click="LoginButton_Click"
-                                                Content="Login" />
+                                                Padding="6,1"
+                                                Command="{Binding ResetBackgroundColorCommand}"
+                                                Content="Use default yellow" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
-                    </Border>
 
-                    <Button
-                        Name="OptionsButton"
-                        Grid.Row="0"
-                        Grid.Column="2"
-                        Padding="1,1"
-                        Margin="0,0,6,0"
-                        VerticalAlignment="Center"
-                        Background="Transparent"
-                        ToolTip.Tip="Options">
-                        <Path
-                            Width="18"
-                            Height="18"
-                            Margin="0,0,0,3"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Data="F0 M 9.2859459,23.919788 C 9.2861889,23.905808 9.1850731,23.125364 9.0612429,22.185471 8.8021246,20.218706 8.8337019,20.28679 7.9934408,19.883174 7.7058338,19.745025 7.1721323,19.431978 6.8074375,19.187519 5.9595065,18.619139 6.001004,18.616961 4.1082099,19.329113 3.2686305,19.645001 2.5411121,19.902741 2.4915023,19.90187 2.4248683,19.900699 0.12953748,16.049639 1.4698048e-4,15.721924 -0.0110852,15.693475 0.62288576,15.201731 1.408972,14.629156 3.1075992,13.391903 2.9697015,13.63883 2.9895337,11.798905 3.008563,10.033487 3.1907103,10.366784 1.4663481,9.0117324 0.76815158,8.4630714 0.18132381,7.9888928 0.16228622,7.9580071 0.1353352,7.9142828 2.5788353,3.912677 2.7039017,3.7957218 2.7203328,3.7803435 3.4736009,4.0694934 4.3778298,4.4382507 6.3942334,5.2605646 6.1553313,5.2466431 7.1881876,4.6020328 7.4709195,4.4255771 7.9892438,4.1483193 8.3400196,3.9858999 9.1425841,3.6142935 9.1151041,3.6706257 9.3507466,1.9139851 9.4594351,1.1037492 9.5680314,0.33869458 9.5920726,0.21386456 c 0.03786,-0.19657255 5.1959884,-0.30693197 5.1925864,-0.1110999 -2.43e-4,0.0139742 0.100873,0.7944239 0.224703,1.73431644 0.259117,1.9667644 0.22754,1.8986812 1.067802,2.3022965 0.287606,0.1381522 0.82002,0.450332 1.183139,0.6937351 0.842462,0.5647163 0.775633,0.5680588 2.669239,-0.1335074 0.861579,-0.3192099 1.606356,-0.5796811 1.65506,-0.5788257 0.165756,0.00292 2.520777,4.1895993 2.411726,4.2874945 -0.05271,0.047318 -0.675174,0.5056365 -1.383249,1.0184813 -1.651623,1.1962346 -1.507167,0.9344486 -1.528679,2.7702776 -0.02108,1.798176 -0.204357,1.458852 1.519856,2.813788 0.698196,0.54866 1.285026,1.022839 1.304063,1.053725 0.02696,0.04372 -2.416549,4.045329 -2.541615,4.162284 -0.01643,0.01537 -0.7697,-0.273771 -1.67393,-0.642528 -2.016403,-0.822314 -1.777501,-0.808392 -2.810356,-0.163783 -0.282732,0.176456 -0.804705,0.455403 -1.159938,0.619883 -0.809393,0.374771 -0.787707,0.327353 -1.028133,2.248022 -0.103492,0.826778 -0.204945,1.55812 -0.225451,1.625201 -0.03393,0.110993 -5.1848784,0.117118 -5.1829501,0.0062 z m 3.6489521,-7.51352 c 1.735608,-0.323035 3.227041,-1.712242 3.622401,-3.37411 C 17.584686,8.7136351 12.120638,5.7243521 8.8196821,8.7990481 5.5186716,11.873798 8.4246796,17.245725 12.934898,16.406268 Z"
-                            Fill="Black"
-                            Stretch="Uniform" />
-                        <Button.Flyout>
-                            <Flyout
-                                Closed="OptionsFlyout_Closed"
-                                OverlayDismissEventPassThrough="False"
-                                Placement="BottomEdgeAlignedRight"
-                                ShowMode="Standard">
-                                <StackPanel
-                                    Width="250"
-                                    Margin="5,2"
-                                    Spacing="6">
-                                    <!-- Compact sliders: the Fluent Slider template reserves 15px above and
-                                    below the track and insists on a 32px minimum height, which clipped
-                                    its 20px thumb in this flyout. These resource overrides shrink the
-                                    reserved space and the thumb so the sliders fit in 24px. -->
-                                    <StackPanel.Resources>
-                                        <GridLength x:Key="SliderPreContentMargin">4</GridLength>
-                                        <GridLength x:Key="SliderPostContentMargin">4</GridLength>
-                                        <x:Double x:Key="SliderHorizontalHeight">24</x:Double>
-                                        <x:Double x:Key="SliderHorizontalThumbWidth">16</x:Double>
-                                        <x:Double x:Key="SliderHorizontalThumbHeight">16</x:Double>
-                                        <CornerRadius x:Key="SliderThumbCornerRadius">8</CornerRadius>
-                                    </StackPanel.Resources>
-                                    <TextBlock FontWeight="Bold" Text="Options" />
-                                    <TextBlock Text="Note background color" />
-                                    <StackPanel Orientation="Horizontal" Spacing="4">
-                                        <Button
-                                            Width="26"
-                                            Height="26"
-                                            Padding="0"
-                                            Background="#E7DE67"
-                                            BorderBrush="#888888"
-                                            Command="{Binding SetBackgroundColorCommand}"
-                                            CommandParameter="#E7DE67"
-                                            ToolTip.Tip="Default yellow" />
-                                        <Button
-                                            Width="26"
-                                            Height="26"
-                                            Padding="0"
-                                            Background="#FFFFFF"
-                                            BorderBrush="#888888"
-                                            Command="{Binding SetBackgroundColorCommand}"
-                                            CommandParameter="#FFFFFF" />
-                                        <Button
-                                            Width="26"
-                                            Height="26"
-                                            Padding="0"
-                                            Background="#F2F2F2"
-                                            BorderBrush="#888888"
-                                            Command="{Binding SetBackgroundColorCommand}"
-                                            CommandParameter="#F2F2F2" />
-                                        <Button
-                                            Width="26"
-                                            Height="26"
-                                            Padding="0"
-                                            Background="#DCE9F7"
-                                            BorderBrush="#888888"
-                                            Command="{Binding SetBackgroundColorCommand}"
-                                            CommandParameter="#DCE9F7" />
-                                        <Button
-                                            Width="26"
-                                            Height="26"
-                                            Padding="0"
-                                            Background="#DDF2DC"
-                                            BorderBrush="#888888"
-                                            Command="{Binding SetBackgroundColorCommand}"
-                                            CommandParameter="#DDF2DC" />
-                                        <Button
-                                            Width="26"
-                                            Height="26"
-                                            Padding="0"
-                                            Background="#F7E0EA"
-                                            BorderBrush="#888888"
-                                            Command="{Binding SetBackgroundColorCommand}"
-                                            CommandParameter="#F7E0EA" />
-                                        <Button
-                                            Width="26"
-                                            Height="26"
-                                            Padding="0"
-                                            Background="#F3E7C8"
-                                            BorderBrush="#888888"
-                                            Command="{Binding SetBackgroundColorCommand}"
-                                            CommandParameter="#F3E7C8" />
-                                    </StackPanel>
-                                    <StackPanel Spacing="0">
-                                        <Grid ColumnDefinitions="16,*">
-                                            <TextBlock
-                                                Text="R"
-                                                VerticalAlignment="Center" />
-                                            <Slider
-                                                Grid.Column="1"
-                                                Height="24"
-                                                MinHeight="0"
-                                                Minimum="0"
-                                                Maximum="255"
-                                                Value="{Binding BackgroundColorR, Mode=TwoWay}" />
-                                        </Grid>
-                                        <Grid ColumnDefinitions="16,*">
-                                            <TextBlock
-                                                Text="G"
-                                                VerticalAlignment="Center" />
-                                            <Slider
-                                                Grid.Column="1"
-                                                Height="24"
-                                                MinHeight="0"
-                                                Minimum="0"
-                                                Maximum="255"
-                                                Value="{Binding BackgroundColorG, Mode=TwoWay}" />
-                                        </Grid>
-                                        <Grid ColumnDefinitions="16,*">
-                                            <TextBlock
-                                                Text="B"
-                                                VerticalAlignment="Center" />
-                                            <Slider
-                                                Grid.Column="1"
-                                                Height="24"
-                                                MinHeight="0"
-                                                Minimum="0"
-                                                Maximum="255"
-                                                Value="{Binding BackgroundColorB, Mode=TwoWay}" />
-                                        </Grid>
-                                        <Grid ColumnDefinitions="16,*">
-                                            <TextBlock
-                                                Text="A"
-                                                ToolTip.Tip="Transparency: 255 = solid, 0 = invisible"
-                                                VerticalAlignment="Center" />
-                                            <Slider
-                                                Grid.Column="1"
-                                                Height="24"
-                                                MinHeight="0"
-                                                Minimum="0"
-                                                Maximum="255"
-                                                Value="{Binding BackgroundColorA, Mode=TwoWay}" />
-                                        </Grid>
-                                    </StackPanel>
-                                    <StackPanel
-                                        Orientation="Horizontal"
-                                        Spacing="8">
-                                        <Border
-                                            Width="36"
-                                            Height="22"
-                                            Background="{Binding BackgroundPreviewBrush}"
-                                            BorderBrush="#888888"
-                                            BorderThickness="1"
-                                            CornerRadius="3" />
-                                        <Button
-                                            Padding="6,1"
-                                            Command="{Binding ResetBackgroundColorCommand}"
-                                            Content="Use default yellow" />
-                                    </StackPanel>
-                                </StackPanel>
-                            </Flyout>
-                        </Button.Flyout>
-                    </Button>
+                        <Rectangle
+                            Name="ConnectionBar"
+                            Grid.Row="1"
+                            Grid.ColumnSpan="3"
+                            Height="3"
+                            Fill="Red">
+                            <Rectangle.RenderTransform>
+                                <TranslateTransform X="0" Y="-4" />
+                            </Rectangle.RenderTransform>
+                        </Rectangle>
+                    </Grid>
 
-                    <Rectangle
-                        Name="ConnectionBar"
+                    <!-- AllowDrop here (it inherits to the list) so a note dragged over the empty space
+                    at the end of the list still reports drag positions - the drag auto-scroll needs
+                    them at the very top/bottom edge. -->
+                    <ScrollViewer
+                        Name="RootScrollViewer"
                         Grid.Row="1"
-                        Grid.ColumnSpan="3"
-                        Height="3"
-                        Fill="Red">
-                        <Rectangle.RenderTransform>
-                            <TranslateTransform X="0" Y="-4" />
-                        </Rectangle.RenderTransform>
-                    </Rectangle>
-                </Grid>
+                        DragDrop.AllowDrop="True">
+                        <ItemsControl ItemsSource="{Binding FlattenedNoteVMs}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="vm:FlattenedNoteViewModel">
+                                    <Grid
+                                        Name="NoteContainer"
+                                        ColumnDefinitions="Auto, 24, 24, 24, *, Auto, 36"
+                                        DragDrop.AllowDrop="True"
+                                        DragDrop.DragOver="NoteContainer_OnDragOver"
+                                        DragDrop.Drop="NoteContainer_OnDrop">
 
-                <!-- AllowDrop here (it inherits to the list) so a note dragged over the empty space
-                at the end of the list still reports drag positions - the drag auto-scroll needs
-                them at the very top/bottom edge. -->
-                <ScrollViewer
-                    Name="RootScrollViewer"
-                    Grid.Row="1"
-                    DragDrop.AllowDrop="True">
-                    <ItemsControl ItemsSource="{Binding FlattenedNoteVMs}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="vm:FlattenedNoteViewModel">
-                                <Grid
-                                    Name="NoteContainer"
-                                    ColumnDefinitions="Auto, 24, 24, 24, *, Auto, 36"
-                                    DragDrop.AllowDrop="True"
-                                    DragDrop.DragOver="NoteContainer_OnDragOver"
-                                    DragDrop.Drop="NoteContainer_OnDrop">
+                                        <Border Grid.Column="0" Width="{Binding Depth, Converter={StaticResource AddMultiplyConverter}, ConverterParameter='-1,20'}" />
 
-                                    <Border Grid.Column="0" Width="{Binding Depth, Converter={StaticResource AddMultiplyConverter}, ConverterParameter='-1,20'}" />
-
-                                    <Button
-                                        Name="DragHandle"
-                                        Grid.Column="1"
-                                        Height="23"
-                                        MinHeight="0"
-                                        Margin="0"
-                                        Padding="2"
-                                        VerticalAlignment="Top"
-                                        Background="Transparent"
-                                        PointerMoved="DragButton_PointerMoved">
-                                        <Svg
-                                            Width="18"
-                                            Height="18"
-                                            Path="/Assets/drag.svg" />
-                                    </Button>
-
-                                    <Button
-                                        Grid.Column="2"
-                                        Width="20"
-                                        Height="23"
-                                        MinHeight="0"
-                                        Margin="0"
-                                        Padding="2"
-                                        VerticalAlignment="Top"
-                                        Background="Transparent"
-                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleExpand}"
-                                        CommandParameter="{Binding .}">
-                                        <StackPanel>
+                                        <Button
+                                            Name="DragHandle"
+                                            Grid.Column="1"
+                                            Height="23"
+                                            MinHeight="0"
+                                            Margin="0"
+                                            Padding="2"
+                                            VerticalAlignment="Top"
+                                            Background="Transparent"
+                                            PointerMoved="DragButton_PointerMoved">
                                             <Svg
                                                 Width="18"
                                                 Height="18"
-                                                Path="{Binding Expanded, Converter={StaticResource ExpandCollapseConverter}}" />
-                                            <TextBlock
-                                                FontSize="10"
-                                                Foreground="#1d8eeb"
-                                                Text="{Binding NumRecursiveTodoChildren}"
-                                                ZIndex="10">
-                                                <TextBlock.RenderTransform>
-                                                    <TranslateTransform X="6" Y="-23" />
-                                                </TextBlock.RenderTransform>
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </Button>
+                                                Path="/Assets/drag.svg" />
+                                        </Button>
 
-                                    <Grid
-                                        Grid.Column="3"
-                                        Width="26"
-                                        Height="26"
-                                        Margin="0"
-                                        VerticalAlignment="Top">
-                                        <Grid.RenderTransform>
-                                            <TransformGroup>
-                                                <TranslateTransform X="2" Y="-4" />
-                                                <ScaleTransform ScaleX="0.8" ScaleY="0.8" />
-                                            </TransformGroup>
-                                        </Grid.RenderTransform>
-
-                                        <!-- Platform checkbox: shows the blue check for done, the empty box for
-                                        open. Hidden entirely for canceled so the custom indicator below
-                                        fully owns the canceled look (the platform's built-in indeterminate
-                                        glyph is a blocky rectangle we don't want). Opacity 0 keeps the
-                                        control hit-testable, so clicks still reach it. -->
-                                        <CheckBox
-                                            Width="26"
-                                            Height="26"
+                                        <Button
+                                            Grid.Column="2"
+                                            Width="20"
+                                            Height="23"
                                             MinHeight="0"
                                             Margin="0"
-                                            Padding="0"
-                                            Click="CheckBox_Click"
-                                            Content=""
-                                            FontSize="1"
-                                            IsChecked="{Binding Done, Mode=OneWay}"
-                                            Opacity="{Binding ShowCanceledGlyph, Converter={StaticResource EitherOrConverter}, ConverterParameter='0|1'}"
-                                            PointerPressed="CheckBox_PointerPressed" />
+                                            Padding="2"
+                                            VerticalAlignment="Top"
+                                            Background="Transparent"
+                                            Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleExpand}"
+                                            CommandParameter="{Binding .}">
+                                            <StackPanel>
+                                                <Svg
+                                                    Width="18"
+                                                    Height="18"
+                                                    Path="{Binding Expanded, Converter={StaticResource ExpandCollapseConverter}}" />
+                                                <TextBlock
+                                                    FontSize="10"
+                                                    Foreground="#1d8eeb"
+                                                    Text="{Binding NumRecursiveTodoChildren}"
+                                                    ZIndex="10">
+                                                    <TextBlock.RenderTransform>
+                                                        <TranslateTransform X="6" Y="-23" />
+                                                    </TextBlock.RenderTransform>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Button>
 
-                                        <!-- Custom canceled indicator: neutral gray box with a white dash.
-                                        (done = blue check, canceled = gray dash, open = empty)
-                                        Left edge + vertically centered to sit exactly where the
-                                        platform checkbox draws its own box. -->
+                                        <Grid
+                                            Grid.Column="3"
+                                            Width="26"
+                                            Height="26"
+                                            Margin="0"
+                                            VerticalAlignment="Top">
+                                            <Grid.RenderTransform>
+                                                <TransformGroup>
+                                                    <TranslateTransform X="2" Y="-4" />
+                                                    <ScaleTransform ScaleX="0.8" ScaleY="0.8" />
+                                                </TransformGroup>
+                                            </Grid.RenderTransform>
+
+                                            <!-- Platform checkbox: shows the blue check for done, the empty box for
+                                            open. Hidden entirely for canceled so the custom indicator below
+                                            fully owns the canceled look (the platform's built-in indeterminate
+                                            glyph is a blocky rectangle we don't want). Opacity 0 keeps the
+                                            control hit-testable, so clicks still reach it. -->
+                                            <CheckBox
+                                                Width="26"
+                                                Height="26"
+                                                MinHeight="0"
+                                                Margin="0"
+                                                Padding="0"
+                                                Click="CheckBox_Click"
+                                                Content=""
+                                                FontSize="1"
+                                                IsChecked="{Binding Done, Mode=OneWay}"
+                                                Opacity="{Binding ShowCanceledGlyph, Converter={StaticResource EitherOrConverter}, ConverterParameter='0|1'}"
+                                                PointerPressed="CheckBox_PointerPressed" />
+
+                                            <!-- Custom canceled indicator: neutral gray box with a white dash.
+                                            (done = blue check, canceled = gray dash, open = empty)
+                                            Left edge + vertically centered to sit exactly where the
+                                            platform checkbox draws its own box. -->
+                                            <Border
+                                                Width="21"
+                                                Height="21"
+                                                Margin="0,5,0,0"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Background="#6B6B6B"
+                                                CornerRadius="4"
+                                                IsHitTestVisible="False"
+                                                IsVisible="{Binding ShowCanceledGlyph}">
+                                                <TextBlock
+                                                    HorizontalAlignment="Center"
+                                                    VerticalAlignment="Center"
+                                                    FontSize="15"
+                                                    FontWeight="Bold"
+                                                    Foreground="White"
+                                                    Text="–"
+                                                    TextAlignment="Center" />
+                                            </Border>
+                                        </Grid>
+
+                                        <Grid Grid.Column="4" HorizontalAlignment="{Binding Closed, Converter={StaticResource TextBoxDoneGridAlignmentConverter}}">
+                                            <!-- Symlink marker (rows are padded on the left to make room) -->
+                                            <TextBlock
+                                                Margin="0,2,0,0"
+                                                IsHitTestVisible="False"
+                                                IsVisible="{Binding IsLink}"
+                                                Text="🔗"
+                                                VerticalAlignment="Top" />
+                                            <TextBox
+                                                MinHeight="0"
+                                                Margin="0"
+                                                Padding="{Binding TextPadding}"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                FontSize="13"
+                                                IsHitTestVisible="{Binding Closed, Converter={StaticResource NegationConverter}}"
+                                                KeyDown="TextBox_KeyDown"
+                                                Opacity="{Binding Closed, Converter={StaticResource TextBoxDoneOpacityConverter}}"
+                                                Text="{Binding Text}"
+                                                TextWrapping="Wrap" />
+                                            <Rectangle
+                                                Height="1"
+                                                Fill="{Binding Closed, Converter={StaticResource TextBoxDoneRectangleFillConverter}}"
+                                                IsHitTestVisible="false"
+                                                ZIndex="1">
+                                                <Rectangle.RenderTransform>
+                                                    <TranslateTransform X="0" Y="0" />
+                                                </Rectangle.RenderTransform>
+                                            </Rectangle>
+                                            <Rectangle
+                                                HorizontalAlignment="Stretch"
+                                                Fill="#242424"
+                                                IsHitTestVisible="{Binding NotTemporarilyUnHidden}"
+                                                IsVisible="{Binding Hidden}"
+                                                Opacity="{Binding NotTemporarilyUnHidden, Converter={StaticResource EitherOrConverter}, ConverterParameter='1|0,3'}"
+                                                PointerPressed="Note_Spoiler_Rectangle_Click"
+                                                ZIndex="2">
+                                                <Rectangle.RenderTransform>
+                                                    <TranslateTransform X="0" Y="0" />
+                                                </Rectangle.RenderTransform>
+                                            </Rectangle>
+                                        </Grid>
+
+                                        <!-- Due alarm: visible while the current time is inside the note's
+                                        due timeframe, between the note (text) and the menu button. The
+                                        symbol is a placeholder - swap it for a proper asset when there is
+                                        one (the wobble animation lives in Border.DueBadge above). -->
                                         <Border
-                                            Width="21"
-                                            Height="21"
-                                            Margin="0,5,0,0"
-                                            HorizontalAlignment="Left"
-                                            VerticalAlignment="Center"
-                                            Background="#6B6B6B"
-                                            CornerRadius="4"
+                                            Grid.Column="5"
+                                            Classes="DueBadge"
+                                            Width="18"
+                                            Height="18"
+                                            Margin="0,1,6,0"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Background="#D93025"
+                                            CornerRadius="9"
                                             IsHitTestVisible="False"
-                                            IsVisible="{Binding ShowCanceledGlyph}">
+                                            IsVisible="{Binding IsDueNow}"
+                                            RenderTransformOrigin="50%,50%">
+                                            <Border.RenderTransform>
+                                                <RotateTransform />
+                                            </Border.RenderTransform>
                                             <TextBlock
                                                 HorizontalAlignment="Center"
                                                 VerticalAlignment="Center"
-                                                FontSize="15"
+                                                FontSize="12"
                                                 FontWeight="Bold"
                                                 Foreground="White"
-                                                Text="–"
-                                                TextAlignment="Center" />
+                                                Text="!" />
                                         </Border>
-                                    </Grid>
 
-                                    <Grid Grid.Column="4" HorizontalAlignment="{Binding Closed, Converter={StaticResource TextBoxDoneGridAlignmentConverter}}">
-                                        <!-- Symlink marker (rows are padded on the left to make room) -->
-                                        <TextBlock
-                                            Margin="0,2,0,0"
-                                            IsHitTestVisible="False"
-                                            IsVisible="{Binding IsLink}"
-                                            Text="🔗"
-                                            VerticalAlignment="Top" />
-                                        <TextBox
+                                        <Button
+                                            Grid.Column="6"
+                                            Height="25"
                                             MinHeight="0"
-                                            Margin="0"
-                                            Padding="{Binding TextPadding}"
+                                            Margin="0,0,12,0"
+                                            Padding="5,1"
+                                            VerticalAlignment="Top"
                                             Background="Transparent"
-                                            BorderThickness="0"
-                                            FontSize="13"
-                                            IsHitTestVisible="{Binding Closed, Converter={StaticResource NegationConverter}}"
-                                            KeyDown="TextBox_KeyDown"
-                                            Opacity="{Binding Closed, Converter={StaticResource TextBoxDoneOpacityConverter}}"
-                                            Text="{Binding Text}"
-                                            TextWrapping="Wrap" />
-                                        <Rectangle
-                                            Height="1"
-                                            Fill="{Binding Closed, Converter={StaticResource TextBoxDoneRectangleFillConverter}}"
-                                            IsHitTestVisible="false"
-                                            ZIndex="1">
-                                            <Rectangle.RenderTransform>
-                                                <TranslateTransform X="0" Y="0" />
-                                            </Rectangle.RenderTransform>
-                                        </Rectangle>
-                                        <Rectangle
-                                            HorizontalAlignment="Stretch"
-                                            Fill="#242424"
-                                            IsHitTestVisible="{Binding NotTemporarilyUnHidden}"
-                                            IsVisible="{Binding Hidden}"
-                                            Opacity="{Binding NotTemporarilyUnHidden, Converter={StaticResource EitherOrConverter}, ConverterParameter='1|0,3'}"
-                                            PointerPressed="Note_Spoiler_Rectangle_Click"
-                                            ZIndex="2">
-                                            <Rectangle.RenderTransform>
-                                                <TranslateTransform X="0" Y="0" />
-                                            </Rectangle.RenderTransform>
-                                        </Rectangle>
+                                            FontSize="16">
+                                            <Svg
+                                                Width="18"
+                                                Height="18"
+                                                Path="/Assets/meatballs.svg" />
+                                            <Button.Flyout>
+                                                <MenuFlyout>
+                                                    <!-- Read-only note metadata; more fields can be added as further rows. -->
+                                                    <MenuItem Header="Note Info">
+                                                        <MenuItem
+                                                            IsEnabled="False"
+                                                            Header="{Binding CreatedInfo}" />
+                                                        <MenuItem
+                                                            IsEnabled="False"
+                                                            Header="{Binding StateChangedInfo}" />
+                                                        <MenuItem
+                                                            IsEnabled="False"
+                                                            Header="{Binding DueInfo}" />
+                                                    </MenuItem>
+                                                    <MenuItem
+                                                        Click="SetDueTimeframe_Click"
+                                                        Header="Due Timeframe…" />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).AddChildNoteCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Add Child Note" />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleNoteCanceledCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Toggle Canceled" />
+                                                    <Separator />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleNoteHiddenCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Toggle Hidden" />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleNoteSubtreeHiddenCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Toggle Subtree Hidden" />
+                                                    <Separator />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).FocusNoteCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Focus Note" />
+                                                    <Separator />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).ExportItemToClipboardCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Export to Clipboard" />
+                                                    <MenuItem
+                                                        Click="AddSubtreeFromString_Click"
+                                                        Header="Add Subtree from String…" />
+                                                    <Separator />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).CopyLinkCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Copy Link" />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).PasteLinkAsChildCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Paste Link as Child" />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).PasteLinkAsSiblingCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Header="Paste Link as Sibling" />
+                                                    <Separator />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).RemoveDoneSubnotesCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Foreground="Red"
+                                                        Header="Delete Finished Subnotes" />
+                                                    <MenuItem
+                                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).RemoveItemCommand}"
+                                                        CommandParameter="{Binding .}"
+                                                        Foreground="Red"
+                                                        Header="Delete" />
+                                                </MenuFlyout>
+                                            </Button.Flyout>
+                                        </Button>
                                     </Grid>
-
-                                    <!-- Due alarm: visible while the current time is inside the note's
-                                    due timeframe, between the note (text) and the menu button. The
-                                    symbol is a placeholder - swap it for a proper asset when there is
-                                    one (the wobble animation lives in Border.DueBadge above). -->
-                                    <Border
-                                        Grid.Column="5"
-                                        Classes="DueBadge"
-                                        Width="18"
-                                        Height="18"
-                                        Margin="0,1,6,0"
-                                        HorizontalAlignment="Right"
-                                        VerticalAlignment="Top"
-                                        Background="#D93025"
-                                        CornerRadius="9"
-                                        IsHitTestVisible="False"
-                                        IsVisible="{Binding IsDueNow}"
-                                        RenderTransformOrigin="50%,50%">
-                                        <Border.RenderTransform>
-                                            <RotateTransform />
-                                        </Border.RenderTransform>
-                                        <TextBlock
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"
-                                            FontSize="12"
-                                            FontWeight="Bold"
-                                            Foreground="White"
-                                            Text="!" />
-                                    </Border>
-
-                                    <Button
-                                        Grid.Column="6"
-                                        Height="25"
-                                        MinHeight="0"
-                                        Margin="0,0,12,0"
-                                        Padding="5,1"
-                                        VerticalAlignment="Top"
-                                        Background="Transparent"
-                                        FontSize="16">
-                                        <Svg
-                                            Width="18"
-                                            Height="18"
-                                            Path="/Assets/meatballs.svg" />
-                                        <Button.Flyout>
-                                            <MenuFlyout>
-                                                <!-- Read-only note metadata; more fields can be added as further rows. -->
-                                                <MenuItem Header="Note Info">
-                                                    <MenuItem
-                                                        IsEnabled="False"
-                                                        Header="{Binding CreatedInfo}" />
-                                                    <MenuItem
-                                                        IsEnabled="False"
-                                                        Header="{Binding StateChangedInfo}" />
-                                                    <MenuItem
-                                                        IsEnabled="False"
-                                                        Header="{Binding DueInfo}" />
-                                                </MenuItem>
-                                                <MenuItem
-                                                    Click="SetDueTimeframe_Click"
-                                                    Header="Due Timeframe…" />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).AddChildNoteCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Add Child Note" />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleNoteCanceledCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Toggle Canceled" />
-                                                <Separator />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleNoteHiddenCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Toggle Hidden" />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleNoteSubtreeHiddenCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Toggle Subtree Hidden" />
-                                                <Separator />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).FocusNoteCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Focus Note" />
-                                                <Separator />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).ExportItemToClipboardCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Export to Clipboard" />
-                                                <MenuItem
-                                                    Click="AddSubtreeFromString_Click"
-                                                    Header="Add Subtree from String…" />
-                                                <Separator />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).CopyLinkCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Copy Link" />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).PasteLinkAsChildCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Paste Link as Child" />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).PasteLinkAsSiblingCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Header="Paste Link as Sibling" />
-                                                <Separator />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).RemoveDoneSubnotesCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Foreground="Red"
-                                                    Header="Delete Finished Subnotes" />
-                                                <MenuItem
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).RemoveItemCommand}"
-                                                    CommandParameter="{Binding .}"
-                                                    Foreground="Red"
-                                                    Header="Delete" />
-                                            </MenuFlyout>
-                                        </Button.Flyout>
-                                    </Button>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
-                <TextBlock
-                    Grid.Row="2"
-                    HorizontalAlignment="Center"
-                    FontSize="4"
-                    Text="{Binding DebugText}"
-                    TextWrapping="Wrap" />
-            </Grid>
-        </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock
+                        Grid.Row="2"
+                        HorizontalAlignment="Center"
+                        FontSize="4"
+                        Text="{Binding DebugText}"
+                        TextWrapping="Wrap" />
+                </Grid>
+            </Border>
         </Panel>
 
     </LayoutTransformControl>
