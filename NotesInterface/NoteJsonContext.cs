@@ -15,6 +15,8 @@ namespace Notes.Interface;
 [JsonSerializable(typeof(NoteData))]
 [JsonSerializable(typeof(List<Note>))]
 [JsonSerializable(typeof(EzAuthAddress))]
+[JsonSerializable(typeof(DeletedNoteInfo))]
+[JsonSerializable(typeof(List<DeletedNoteInfo>))]
 public partial class NoteJsonContext : JsonSerializerContext
 {
 }

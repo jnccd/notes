@@ -8,6 +8,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -26,6 +27,10 @@ public partial class MainViewModel : ViewModelBase
 
     public MainViewModel()
     {
+        // Read the stored note background before anything binds to it, so the first paint of the
+        // options flyout and the window background already use the user's color.
+        LoadBackgroundColor();
+
         // Whether a note is "due now" depends on the clock, so the rows have to be re-checked as time
         // passes. A slow tick is enough (the alarm only has to appear within seconds of the timeframe
         // starting), and RefreshDueState only notifies the rows whose state actually changed.
@@ -892,5 +897,102 @@ public partial class MainViewModel : ViewModelBase
         {
             (clipboardData as IDisposable)?.Dispose();
         }
+    }
+
+    // --- Trash -----------------------------------------------------------------------------------
+
+    /// <summary>Entries of the trash flyout, loaded on demand from the server (see MainView_TopBar).</summary>
+    public ObservableCollection<TrashEntryViewModel> TrashEntries { get; } = new();
+
+    /// <summary>Status line of the trash flyout: loading, empty, or the error to report.</summary>
+    [ObservableProperty]
+    private string _trashStatus = "";
+
+    // --- Note background color -------------------------------------------------------------------
+
+    /// <summary>The yellow the app ships with; also what "restore default" returns to.</summary>
+    public static Color DefaultBackgroundColor { get; } = Color.Parse("#E7DE67");
+
+    /// <summary>Red component of the note background (0..255), bound by the options flyout slider.</summary>
+    [ObservableProperty]
+    private double _backgroundColorR;
+
+    /// <summary>Green component of the note background (0..255).</summary>
+    [ObservableProperty]
+    private double _backgroundColorG;
+
+    /// <summary>Blue component of the note background (0..255).</summary>
+    [ObservableProperty]
+    private double _backgroundColorB;
+
+    /// <summary>Swatch shown in the options flyout; kept in sync with the three components.</summary>
+    [ObservableProperty]
+    private SolidColorBrush _backgroundPreviewBrush = new(DefaultBackgroundColor);
+
+    /// <summary>The background color the three components currently describe.</summary>
+    public Color BackgroundColor =>
+        Color.FromRgb(ToColorComponent(BackgroundColorR), ToColorComponent(BackgroundColorG), ToColorComponent(BackgroundColorB));
+
+    static byte ToColorComponent(double value) => (byte)Math.Clamp((int)Math.Round(value), 0, 255);
+
+    partial void OnBackgroundColorRChanged(double value) => OnBackgroundComponentsChanged();
+    partial void OnBackgroundColorGChanged(double value) => OnBackgroundComponentsChanged();
+    partial void OnBackgroundColorBChanged(double value) => OnBackgroundComponentsChanged();
+
+    // The view repaints the window and the notes background from BackgroundColor whenever one of the
+    // components changes; the preview swatch is updated here so it follows the sliders directly.
+    void OnBackgroundComponentsChanged()
+    {
+        BackgroundPreviewBrush = new SolidColorBrush(BackgroundColor);
+        OnPropertyChanged(nameof(BackgroundColor));
+    }
+
+    void SetBackgroundColorValues(Color color)
+    {
+        BackgroundColorR = color.R;
+        BackgroundColorG = color.G;
+        BackgroundColorB = color.B;
+    }
+
+    /// <summary>Applies one of the preset colors from the options flyout ("#RRGGBB") and stores it.</summary>
+    [RelayCommand]
+    private void SetBackgroundColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex) || !Color.TryParse(hex, out var color))
+            return;
+
+        SetBackgroundColorValues(color);
+        SaveBackgroundColor();
+    }
+
+    /// <summary>Restores the default yellow background and stores it.</summary>
+    [RelayCommand]
+    private void ResetBackgroundColor()
+    {
+        SetBackgroundColorValues(DefaultBackgroundColor);
+        SaveBackgroundColor();
+    }
+
+    /// <summary>
+    /// Stores the current background color in the local config. Called after a preset/restore and when
+    /// the options flyout closes (so dragging the sliders does not write the config file per tick).
+    /// </summary>
+    public void SaveBackgroundColor()
+    {
+        if (Config.Data.BackColor == BackgroundColor)
+            return;
+
+        Config.Data.BackColor = BackgroundColor;
+        Config.Save();
+    }
+
+    /// <summary>
+    /// Loads the stored background color. A color with no alpha is what a config written before this
+    /// setting existed (or an unset struct) holds, so it means "use the default yellow".
+    /// </summary>
+    void LoadBackgroundColor()
+    {
+        var stored = Config.Data.BackColor;
+        SetBackgroundColorValues(stored.A == 0 ? DefaultBackgroundColor : stored);
     }
 }

@@ -372,6 +372,62 @@ public class Communicator : IDisposable
         return null;
     }
 
+    /// <summary>
+    /// Fetches the user's trash: one entry per deleted note, newest first, with a preview of its data
+    /// and the number of notes the deletion removed. Returns null when the list could not be loaded
+    /// (offline, not logged in, server error); an empty list means nothing is in the trash.
+    /// </summary>
+    public List<DeletedNoteInfo>? GetTrash()
+    {
+        try
+        {
+            EnsureInitialized();
+            ReportState(CommsState.Working);
+            string text = client!.GetStringAsync($"{serverUri}{ROUTE_VERSION_PREFIX}/trash").Result;
+            ReportState(CommsState.Connected);
+
+            List<DeletedNoteInfo>? trash = JsonSerializer.Deserialize<List<DeletedNoteInfo>>(text, NoteJson.Default);
+            return trash ?? new List<DeletedNoteInfo>();
+        }
+        catch (Exception e)
+        {
+            Logger.WriteLine($"[Trash] Could not load deleted notes: {e}", LogLevel.Error);
+            ReportState(CommsState.Disconnected);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Restores the notes of one deletion (identified by its trash entry id) into the live notes and
+    /// removes them from the trash. The caller still has to fetch the updated payload to see them.
+    /// Returns false when the server refused or the request failed.
+    /// </summary>
+    public bool RestoreDeletedNote(Guid trashRootId)
+    {
+        try
+        {
+            EnsureInitialized();
+            ReportState(CommsState.Working);
+            using var content = new StringContent("", Encoding.UTF8, "application/json");
+            using var response = client!.PostAsync($"{serverUri}{ROUTE_VERSION_PREFIX}/trash/{trashRootId}/restore", content).Result;
+            ReportState(response.StatusCode != HttpStatusCode.GatewayTimeout ? CommsState.Connected : CommsState.Disconnected);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Logger.WriteLine($"[Trash] Restore of {trashRootId} failed: {response.StatusCode} {response.Content.ReadAsStringAsync().Result}");
+                return false;
+            }
+
+            Logger.WriteLine($"[Trash] Restored deleted notes {trashRootId}");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Logger.WriteLine($"[Trash] Restore of {trashRootId} failed: {e}", LogLevel.Error);
+            ReportState(CommsState.Disconnected);
+            return false;
+        }
+    }
     public void Dispose()
     {
         ReportState(CommsState.Disconnected);

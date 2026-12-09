@@ -45,6 +45,14 @@ public class DeletedNote
     /// </summary>
     public DateTime DeletedAt { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// Position the note had among its parent's subnotes at deletion time. Restoring a deletion puts
+    /// the root back at this index in its original parent and its descendants back in this order, so
+    /// a restored subtree keeps its shape instead of coming back shuffled (rows are otherwise only
+    /// reachable through <see cref="ParentDeletedNoteId"/>, which says nothing about order).
+    /// </summary>
+    public int ChildIndex { get; set; }
+
     // The note's own data, stored as jsonb: it matches how note data is stored inside the active
     // payload, and keeps this table from needing a migration every time NoteData gains a field.
     public string? DataJson { get; set; }
@@ -61,15 +69,17 @@ public class DeletedNote
     /// <paramref name="userId"/>. Data is serialized here, so the entries keep every note exactly as it
     /// was at deletion time, and every row of the deletion carries the same deletion time.
     /// </summary>
-    public static List<DeletedNote> FromDeletedSubtree(Note note, string userId, Guid? originalParentId)
+    /// <param name="childIndex">Position the deleted note had among its parent's subnotes, so a
+    /// restore can put it back in the same place.</param>
+    public static List<DeletedNote> FromDeletedSubtree(Note note, string userId, Guid? originalParentId, int childIndex)
     {
         var deletedAt = DateTime.UtcNow;
         var deletedNotes = new List<DeletedNote>();
-        AddNoteAndSubNotes(deletedNotes, note, userId, deletedAt, originalParentId, parentDeletedNoteId: null);
+        AddNoteAndSubNotes(deletedNotes, note, userId, deletedAt, originalParentId, parentDeletedNoteId: null, childIndex);
         return deletedNotes;
     }
 
-    static void AddNoteAndSubNotes(List<DeletedNote> deletedNotes, Note note, string userId, DateTime deletedAt, Guid? originalParentId, Guid? parentDeletedNoteId)
+    static void AddNoteAndSubNotes(List<DeletedNote> deletedNotes, Note note, string userId, DateTime deletedAt, Guid? originalParentId, Guid? parentDeletedNoteId, int childIndex)
     {
         var deletedNote = new DeletedNote
         {
@@ -78,11 +88,12 @@ public class DeletedNote
             ParentDeletedNoteId = parentDeletedNoteId,
             OriginalParentId = originalParentId,
             DeletedAt = deletedAt,
+            ChildIndex = childIndex,
             Data = note.Data,
         };
         deletedNotes.Add(deletedNote);
 
-        foreach (var subNote in note.SubNotes)
-            AddNoteAndSubNotes(deletedNotes, subNote, userId, deletedAt, note.Id, deletedNote.Id);
+        for (int i = 0; i < note.SubNotes.Count; i++)
+            AddNoteAndSubNotes(deletedNotes, note.SubNotes[i], userId, deletedAt, note.Id, deletedNote.Id, i);
     }
 }

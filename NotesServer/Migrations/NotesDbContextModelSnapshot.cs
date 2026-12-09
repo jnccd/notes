@@ -28,6 +28,9 @@ namespace NotesServer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("ChildIndex")
+                        .HasColumnType("integer");
+
                     b.Property<string>("DataJson")
                         .HasColumnType("jsonb");
 

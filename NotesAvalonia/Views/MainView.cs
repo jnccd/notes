@@ -86,6 +86,7 @@ public partial class MainView : UserControl
 
         InitTextboxFocusFix();
         InitDragReordering();
+        InitTopBar();
 
         // The notes list. Mobile uses it to pin its scroll offset while a drag is armed, and every
         // platform uses it for the drag auto-scroll near the top/bottom edge.

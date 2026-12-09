@@ -76,13 +76,91 @@
                     <ScaleTransform ScaleX="1.005" ScaleY="1.005" />
                 </Grid.RenderTransform>
 
-                <StackPanel Grid.Row="0">
+                <!-- Top bar: trash on the far left, options on the far right, the connection button
+                     centered between them (and taking all the space in between, so the text can
+                     shorten itself instead of pushing the side buttons away). -->
+                <Grid
+                    Grid.Row="0"
+                    ColumnDefinitions="Auto,*,Auto"
+                    RowDefinitions="Auto,Auto">
+                    <Button
+                        Name="TrashButton"
+                        Grid.Row="0"
+                        Grid.Column="0"
+                        Padding="6,1"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        Click="TrashButton_Click"
+                        ToolTip.Tip="Deleted notes">
+                        <TextBlock FontSize="16" Text="🗑" />
+                        <Button.Flyout>
+                            <Flyout
+                                OverlayDismissEventPassThrough="False"
+                                Placement="BottomEdgeAlignedLeft"
+                                ShowMode="Standard">
+                                <StackPanel
+                                    Width="330"
+                                    Margin="5,2"
+                                    Spacing="4">
+                                    <TextBlock FontWeight="Bold" Text="Deleted notes" />
+                                    <TextBlock
+                                        FontSize="11"
+                                        Foreground="#555555"
+                                        Text="{Binding TrashStatus}"
+                                        TextWrapping="Wrap" />
+                                    <ScrollViewer MaxHeight="360">
+                                        <ItemsControl ItemsSource="{Binding TrashEntries}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:TrashEntryViewModel">
+                                                    <Border
+                                                        Margin="0,2"
+                                                        Padding="2,3"
+                                                        BorderBrush="#33888888"
+                                                        BorderThickness="0,0,0,1">
+                                                        <Grid ColumnDefinitions="*,Auto">
+                                                            <StackPanel Grid.Column="0" Spacing="1">
+                                                                <TextBlock
+                                                                    FontSize="12"
+                                                                    Text="{Binding Preview}"
+                                                                    TextTrimming="CharacterEllipsis"
+                                                                    TextWrapping="NoWrap" />
+                                                                <TextBlock
+                                                                    FontSize="10"
+                                                                    Foreground="#555555"
+                                                                    Text="{Binding Details}" />
+                                                            </StackPanel>
+                                                            <Button
+                                                                Grid.Column="1"
+                                                                Padding="6,1"
+                                                                VerticalAlignment="Center"
+                                                                Click="RestoreTrashEntry_Click"
+                                                                Content="Restore"
+                                                                IsEnabled="{Binding !Restoring}" />
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
                     <Button
                         Name="ConnectionButton"
+                        Grid.Row="0"
+                        Grid.Column="1"
                         Padding="5,1"
-                        HorizontalAlignment="Center"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
                         Background="Transparent">
-                        <TextBlock Text="{Binding ConnectionState}" />
+                        <!-- The text is set from code-behind so it can drop the "Connected to" prefix
+                             before it is trimmed with "..." on a narrow window. -->
+                        <TextBlock
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="NoWrap" />
                         <Button.Flyout>
                             <Flyout OverlayDismissEventPassThrough="False" ShowMode="Standard">
                                 <StackPanel
@@ -149,15 +227,144 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
+
+                    <Button
+                        Name="OptionsButton"
+                        Grid.Row="0"
+                        Grid.Column="2"
+                        Padding="6,1"
+                        VerticalAlignment="Center"
+                        Background="Transparent"
+                        ToolTip.Tip="Options">
+                        <TextBlock FontSize="16" Text="⚙" />
+                        <Button.Flyout>
+                            <Flyout
+                                Closed="OptionsFlyout_Closed"
+                                OverlayDismissEventPassThrough="False"
+                                Placement="BottomEdgeAlignedRight"
+                                ShowMode="Standard">
+                                <StackPanel
+                                    Width="250"
+                                    Margin="5,2"
+                                    Spacing="6">
+                                    <TextBlock FontWeight="Bold" Text="Options" />
+                                    <TextBlock Text="Note background color" />
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Button
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            Background="#E7DE67"
+                                            BorderBrush="#888888"
+                                            Command="{Binding SetBackgroundColorCommand}"
+                                            CommandParameter="#E7DE67"
+                                            ToolTip.Tip="Default yellow" />
+                                        <Button
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            Background="#FFFFFF"
+                                            BorderBrush="#888888"
+                                            Command="{Binding SetBackgroundColorCommand}"
+                                            CommandParameter="#FFFFFF" />
+                                        <Button
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            Background="#F2F2F2"
+                                            BorderBrush="#888888"
+                                            Command="{Binding SetBackgroundColorCommand}"
+                                            CommandParameter="#F2F2F2" />
+                                        <Button
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            Background="#DCE9F7"
+                                            BorderBrush="#888888"
+                                            Command="{Binding SetBackgroundColorCommand}"
+                                            CommandParameter="#DCE9F7" />
+                                        <Button
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            Background="#DDF2DC"
+                                            BorderBrush="#888888"
+                                            Command="{Binding SetBackgroundColorCommand}"
+                                            CommandParameter="#DDF2DC" />
+                                        <Button
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            Background="#F7E0EA"
+                                            BorderBrush="#888888"
+                                            Command="{Binding SetBackgroundColorCommand}"
+                                            CommandParameter="#F7E0EA" />
+                                        <Button
+                                            Width="26"
+                                            Height="26"
+                                            Padding="0"
+                                            Background="#F3E7C8"
+                                            BorderBrush="#888888"
+                                            Command="{Binding SetBackgroundColorCommand}"
+                                            CommandParameter="#F3E7C8" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="2">
+                                        <Grid ColumnDefinitions="14,*">
+                                            <TextBlock Text="R" />
+                                            <Slider
+                                                Grid.Column="1"
+                                                Minimum="0"
+                                                Maximum="255"
+                                                Value="{Binding BackgroundColorR, Mode=TwoWay}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="14,*">
+                                            <TextBlock Text="G" />
+                                            <Slider
+                                                Grid.Column="1"
+                                                Minimum="0"
+                                                Maximum="255"
+                                                Value="{Binding BackgroundColorG, Mode=TwoWay}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="14,*">
+                                            <TextBlock Text="B" />
+                                            <Slider
+                                                Grid.Column="1"
+                                                Minimum="0"
+                                                Maximum="255"
+                                                Value="{Binding BackgroundColorB, Mode=TwoWay}" />
+                                        </Grid>
+                                    </StackPanel>
+                                    <StackPanel
+                                        Orientation="Horizontal"
+                                        Spacing="8">
+                                        <Border
+                                            Width="36"
+                                            Height="22"
+                                            Background="{Binding BackgroundPreviewBrush}"
+                                            BorderBrush="#888888"
+                                            BorderThickness="1"
+                                            CornerRadius="3" />
+                                        <Button
+                                            Padding="6,1"
+                                            Command="{Binding ResetBackgroundColorCommand}"
+                                            Content="Use default yellow" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
                     <Rectangle
                         Name="ConnectionBar"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="3"
                         Height="3"
                         Fill="Red">
                         <Rectangle.RenderTransform>
                             <TranslateTransform X="0" Y="-4" />
                         </Rectangle.RenderTransform>
                     </Rectangle>
-                </StackPanel>
+                </Grid>
 
                 <!-- AllowDrop here (it inherits to the list) so a note dragged over the empty space
                      at the end of the list still reports drag positions - the drag auto-scroll needs

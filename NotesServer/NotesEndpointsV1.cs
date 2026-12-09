@@ -111,7 +111,13 @@ public static class NotesEndpointsV1
     /// </summary>
     public static int TrashDeletedNote(NotesDbContext notesDbContext, User user, NotePosition notePosition)
     {
-        var trash = DeletedNote.FromDeletedSubtree(notePosition.Note, user.UserId, notePosition.Parent?.Id);
+        // The root's position among its siblings, so a restore can put it back in the same place. A
+        // top level note lives in the payload's own list and its parent is null.
+        int childIndex = notePosition.Parent != null
+            ? Math.Max(0, notePosition.Parent.SubNotes.IndexOf(notePosition.Note))
+            : Math.Max(0, user.NotesPayload!.Notes.IndexOf(notePosition.Note));
+
+        var trash = DeletedNote.FromDeletedSubtree(notePosition.Note, user.UserId, notePosition.Parent?.Id, childIndex);
         notesDbContext.DeletedNotes.AddRange(trash);
         RemoveNoteFromPayload(user.NotesPayload!, notePosition);
         return trash.Count;
@@ -308,6 +314,36 @@ public static class NotesEndpointsV1
                 Logger.WriteLine(message);
                 return Results.Json(new NotesBatchPostResult(results), statusCode: StatusCodes.Status207MultiStatus);
             }
+        });
+
+        // --- Trash ---------------------------------------------------------------------------
+        // Notes deleted from the active tree are kept per user (see DeletedNote). These two endpoints
+        // are the only way the client can see and restore them; both are scoped to the authenticated
+        // user by AuthService and NotesDbContext.DeletedNotesOf.
+
+        version1Api.MapGet("/trash", (
+            [FromServices] AuthService auth,
+            [FromServices] NotesDbContext notesDbContext,
+            [FromHeader(Name = "Authorization")] string? authTokenHeader) =>
+        {
+            return auth.GetUser(authTokenHeader, httpClient, notesDbContext, user =>
+                Results.Json(TrashService.List(user, notesDbContext), NoteJson.Default));
+        });
+
+        version1Api.MapPost("/trash/{trashRootId:guid}/restore", (
+            [FromServices] AuthService auth,
+            [FromServices] NotesDbContext notesDbContext,
+            [FromHeader(Name = "Authorization"), Required] string? authTokenHeader,
+            Guid trashRootId) =>
+        {
+            Result<User> userResult = auth.GetUser(authTokenHeader, httpClient, notesDbContext);
+            if (!userResult.IsSuccess)
+                return userResult.HttpResult ?? Results.Problem("Unknown error");
+
+            if (TrashService.Restore(userResult.Value!, notesDbContext, trashRootId) is { } rejected)
+                return Results.Json(new { error = rejected.Message }, statusCode: rejected.Status);
+
+            return Results.Ok();
         });
     }
 }
