@@ -231,34 +231,29 @@
                                                 TextInputOptions.IsSensitive="True"
                                                 TextInputOptions.ShowSuggestions="False" />
 
-                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="5">
                                                 <Button
                                                     Name="RegisterButton"
-                                                    HorizontalAlignment="Left"
-                                                    Background="Transparent"
+                                                    Grid.Column="0"
+                                                    Background="#33888888"
                                                     Click="RegisterButton_Click">
                                                     <TextBlock
                                                         Foreground="#1A58C4"
                                                         Text="Register"
                                                         TextDecorations="Underline" />
                                                 </Button>
-                                                <Border
-                                                    Width="50"
-                                                    Height="1"
-                                                    HorizontalAlignment="Stretch"
-                                                    Background="Transparent" />
                                                 <Button
                                                     Name="LogoutButton"
-                                                    HorizontalAlignment="Right"
+                                                    Grid.Column="2"
                                                     Click="LogoutButton_Click"
                                                     Content="Logout"
                                                     ToolTip.Tip="Stop syncing and go back to the no-user notes" />
                                                 <Button
                                                     Name="LoginButton"
-                                                    HorizontalAlignment="Right"
+                                                    Grid.Column="3"
                                                     Click="LoginButton_Click"
                                                     Content="Login" />
-                                            </StackPanel>
+                                            </Grid>
                                         </StackPanel>
                                     </Flyout>
                                 </Button.Flyout>
