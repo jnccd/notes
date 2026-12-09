@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,6 +8,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Input.GestureRecognizers;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Notes.Interface.DTO;
 using NotesAvalonia.Configuration;
@@ -53,10 +55,33 @@ public partial class MainView : UserControl
 
     bool dragInProgress = false;
 
+    // Drag auto-scroll: while a note is dragged, the list scrolls once the pointer comes within
+    // DragScrollHeight of the top or bottom of the notes list, faster the closer it gets to the edge.
+    // Both drag paths feed it (the mobile pointer tracking and the desktop DragOver events), and the
+    // timer keeps it scrolling while the pointer rests inside the band.
+    const double DragScrollHeight = 48;             // hot zone at each edge, in pixels
+    const double DragScrollMaxSpeed = 1200;         // speed at the very edge, in pixels per second
+    const int DragScrollTickMs = 16;
+    const double DragScrollMaxStepSeconds = 0.1;    // a stalled tick must not become one huge jump
+
+    DispatcherTimer? dragScrollTimer;
+    readonly Stopwatch dragScrollClock = new();
+    double dragScrollPointerY;                      // pointer Y, in the notes list's coordinates
+    bool dragScrollPointerKnown;
+    bool dragScrollActive;
+
     void InitDragReordering()
     {
         this.AddHandler(InputElement.PointerPressedEvent, OnDragReordering_PointerPressed, RoutingStrategies.Tunnel);
         this.AddHandler(InputElement.PointerMovedEvent, OnDragReordering_PointerMoved, RoutingStrategies.Tunnel);
+
+        // Desktop: the platform drag reports its pointer through the drop targets, so the auto-scroll
+        // position comes from every DragOver (rows mark it handled, hence handledEventsToo).
+        this.AddHandler(
+            DragDrop.DragOverEvent,
+            OnDragReordering_DragOver,
+            RoutingStrategies.Bubble,
+            handledEventsToo: true);
     }
 
     // Arms a mobile drag as soon as the handle is touched. The desktop drag still starts from the
@@ -106,6 +131,12 @@ public partial class MainView : UserControl
             return;
 
         mobileDragLastPos = e.GetPosition(this);
+
+        // The first movement starts the auto-scroll (a plain tap on the handle must not scroll), and
+        // every movement updates the position the auto-scroll works from.
+        if (scrollViewer is { } scroll)
+            SetDragScrollPointer(e.GetPosition(scroll).Y);
+
         e.Handled = true;
     }
 
@@ -148,6 +179,7 @@ public partial class MainView : UserControl
         var draggedNote = mobileDraggedNote;
         mobileDraggedNote = null;
         disableScrolling = false;
+        EndDragAutoScroll();
         UnhookDragHandleCapture();
         RestoreListScrollGestures();
         if (draggedNote == null)
@@ -222,6 +254,108 @@ public partial class MainView : UserControl
         suspendedScrollGestures.Clear();
     }
 
+    // --- Drag auto-scroll ---------------------------------------------------------------------
+
+    // Starts scrolling the list while a note is dragged: the pointer position is the one from the
+    // event that started the drag (desktop) or the first movement of the drag (mobile).
+    void BeginDragAutoScroll(double pointerY)
+    {
+        dragScrollPointerY = pointerY;
+        dragScrollPointerKnown = true;
+        dragScrollActive = true;
+        dragScrollClock.Restart();
+
+        if (dragScrollTimer == null)
+        {
+            dragScrollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(DragScrollTickMs) };
+            dragScrollTimer.Tick += (_, _) => UpdateDragAutoScroll();
+        }
+
+        dragScrollTimer.Start();
+    }
+
+    void EndDragAutoScroll()
+    {
+        dragScrollActive = false;
+        dragScrollPointerKnown = false;
+        dragScrollTimer?.Stop();
+    }
+
+    // Moves the auto-scroll pointer (list coordinates) and scrolls right away, so entering the band
+    // reacts without waiting for the next tick. The first call starts the auto-scroll.
+    void SetDragScrollPointer(double pointerY)
+    {
+        if (!dragScrollActive)
+        {
+            BeginDragAutoScroll(pointerY);
+            return;
+        }
+
+        dragScrollPointerY = pointerY;
+        dragScrollPointerKnown = true;
+        UpdateDragAutoScroll();
+    }
+
+    // Scrolls by the speed the pointer's distance to the nearest edge implies, for the time since the
+    // previous update. Driven by the timer (so it keeps going while the pointer rests) and by pointer
+    // moves / DragOver events (so it reacts immediately).
+    void UpdateDragAutoScroll()
+    {
+        if (!dragScrollActive || !dragScrollPointerKnown || scrollViewer is not { } scroll)
+            return;
+
+        double elapsed = dragScrollClock.Elapsed.TotalSeconds;
+        dragScrollClock.Restart();
+        if (elapsed <= 0)
+            return;
+        elapsed = Math.Min(elapsed, DragScrollMaxStepSeconds);
+
+        double height = scroll.Bounds.Height;
+        if (height <= 0)
+            return;
+
+        double speed = DragScrollSpeed(dragScrollPointerY, height);
+        if (speed == 0)
+            return;
+
+        double maxOffsetY = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+        double newOffsetY = Math.Clamp(scroll.Offset.Y + speed * elapsed, 0, maxOffsetY);
+        if (Math.Abs(newOffsetY - scroll.Offset.Y) < 0.01)
+            return;
+
+        // Mobile pins the list offset while a drag is armed (see MainView_Loaded); move the pin with
+        // the auto-scroll so it does not snap the list back.
+        lockedY = newOffsetY;
+        scroll.Offset = new Vector(scroll.Offset.X, newOffsetY);
+    }
+
+    // Pixels per second the list scrolls for a pointer at `pointerY` (negative = up). Zero outside the
+    // hot zones at the top and bottom edge; the speed grows linearly as the pointer approaches an edge.
+    static double DragScrollSpeed(double pointerY, double viewportHeight)
+    {
+        if (pointerY < DragScrollHeight)
+            return -DragScrollMaxSpeed * EdgeCloseness(pointerY);
+        if (pointerY > viewportHeight - DragScrollHeight)
+            return DragScrollMaxSpeed * EdgeCloseness(viewportHeight - pointerY);
+        return 0;
+    }
+
+    // 0 at the inner edge of the hot zone, 1 at the very edge (and beyond it).
+    static double EdgeCloseness(double distanceToEdge) =>
+        Math.Clamp(1 - Math.Max(0, distanceToEdge) / DragScrollHeight, 0, 1);
+
+    // Desktop: every DragOver reports where the note is being dragged. Rows mark the event handled,
+    // so this is registered for handled events too. It only feeds the auto-scroll - the drop effect
+    // is left to the rows (and stays "no drop" over the empty space below them).
+    void OnDragReordering_DragOver(object? sender, DragEventArgs e)
+    {
+        if (!e.DataTransfer.Contains(DragDropFormats.FlattenedNoteRef))
+            return;
+
+        if (scrollViewer is { } scroll)
+            SetDragScrollPointer(e.GetPosition(scroll).Y);
+    }
+
     // Desktop: starts a platform drag when the handle is dragged. Mobile never comes here.
     private async void DragButton_PointerMoved(object? sender, PointerEventArgs e)
     {
@@ -238,6 +372,8 @@ public partial class MainView : UserControl
         dataTransfer.Add(DataTransferItem.Create(DragDropFormats.FlattenedNoteRef, draggedViewModel));
 
         dragInProgress = true;
+        if (scrollViewer is { } scroll)
+            BeginDragAutoScroll(e.GetPosition(scroll).Y);
         try
         {
             await DragDrop.DoDragDropAsync(
@@ -248,6 +384,7 @@ public partial class MainView : UserControl
         finally
         {
             dragInProgress = false;
+            EndDragAutoScroll();
         }
     }
 

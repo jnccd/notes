@@ -159,9 +159,13 @@
                     </Rectangle>
                 </StackPanel>
 
+                <!-- AllowDrop here (it inherits to the list) so a note dragged over the empty space
+                     at the end of the list still reports drag positions - the drag auto-scroll needs
+                     them at the very top/bottom edge. -->
                 <ScrollViewer
                     Name="RootScrollViewer"
-                    Grid.Row="1">
+                    Grid.Row="1"
+                    DragDrop.AllowDrop="True">
                     <ItemsControl ItemsSource="{Binding FlattenedNoteVMs}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>

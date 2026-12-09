@@ -87,24 +87,24 @@ public partial class MainView : UserControl
         InitTextboxFocusFix();
         InitDragReordering();
 
-        // Mobile: the notes list, used by the drag reordering to pin its scroll offset.
+        // The notes list. Mobile uses it to pin its scroll offset while a drag is armed, and every
+        // platform uses it for the drag auto-scroll near the top/bottom edge.
         //
         // It has to be found by name: every TextBox carries its own PART_ScrollViewer and those are
         // logical descendants too (template internals are parented to their control), so "the first
-        // logical ScrollViewer" is one of the login editors rather than the list.
-        if (!Globals.IsDesktop)
-        {
-            scrollViewer = this.FindControl<ScrollViewer>("RootScrollViewer")
-                ?? this.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault();
+        // logical ScrollViewer" is one of the login editors rather than the list. The logical-descendant
+        // fallback is therefore only safe on mobile, where those editors are not realized yet.
+        scrollViewer = this.FindControl<ScrollViewer>("RootScrollViewer");
+        if (!Globals.IsDesktop && scrollViewer == null)
+            scrollViewer = this.GetLogicalDescendants().OfType<ScrollViewer>().FirstOrDefault();
 
-            if (scrollViewer != null)
+        if (!Globals.IsDesktop && scrollViewer != null)
+        {
+            scrollViewer.PropertyChanged += (s, e) =>
             {
-                scrollViewer.PropertyChanged += (s, e) =>
-                {
-                    if (e.Property == ScrollViewer.OffsetProperty && disableScrolling)
-                        scrollViewer.Offset = new Avalonia.Vector(0, lockedY);
-                };
-            }
+                if (e.Property == ScrollViewer.OffsetProperty && disableScrolling)
+                    scrollViewer.Offset = new Avalonia.Vector(0, lockedY);
+            };
         }
     }
 
