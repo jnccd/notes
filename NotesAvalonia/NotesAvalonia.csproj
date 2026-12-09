@@ -18,8 +18,10 @@
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
-    <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
-    <PackageReference Include="Avalonia.Diagnostics">
+    <!-- Avalonia 12 developer tools. The old Avalonia.Diagnostics package is Avalonia 11 only and
+         crashes the app on F12 under Avalonia 12; this package bridges to the separate AvaloniaUI
+         Developer Tools process instead. The condition keeps it out of Release output. -->
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>

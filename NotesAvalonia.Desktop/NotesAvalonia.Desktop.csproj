@@ -25,8 +25,9 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />
-    <!--Condition below is needed to remove Avalonia.Diagnostics package from build output in Release configuration.-->
-    <PackageReference Include="Avalonia.Diagnostics">
+    <!-- Avalonia 12 developer tools (see NotesAvalonia.csproj): the old Avalonia.Diagnostics package
+         does not support Avalonia 12. The condition keeps it out of Release output. -->
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport">
       <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>

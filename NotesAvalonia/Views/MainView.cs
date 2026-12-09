@@ -62,9 +62,6 @@ public partial class MainView : UserControl
             if (DataContext is MainViewModel model)
                 model.AddDebugText($"Failed to show popup: {ex} {ex.StackTrace}");
         }, window, this.FindControl<Border>("WindowBorder"));
-#if DEBUG
-        window?.AttachDevTools();
-#endif
         Handle_Communicator_On_MainView_Loaded(sender, e);
 
         // Handler

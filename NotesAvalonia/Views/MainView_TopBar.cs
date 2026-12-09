@@ -23,6 +23,7 @@ public partial class MainView
 
     Button? connectionButton;
     TextBlock? connectionLabel;
+    Border? connectionHost;
     Grid? rootGrid;
     Border? windowBorder;
     MainViewModel? subscribedViewModel;
@@ -41,10 +42,15 @@ public partial class MainView
 
         connectionButton = this.FindControl<Button>("ConnectionButton");
         connectionLabel = connectionButton?.Content as TextBlock;
+        connectionHost = this.FindControl<Border>("ConnectionHost");
         rootGrid = this.FindControl<Grid>("Root");
         windowBorder = this.FindControl<Border>("WindowBorder");
 
-        if (connectionButton != null)
+        // The host is what tells the label how much room there is; the button itself is only as wide
+        // as its content (a stretched button would show a hover rectangle across the whole top bar).
+        if (connectionHost != null)
+            connectionHost.SizeChanged += (_, _) => UpdateConnectionLabel();
+        else if (connectionButton != null)
             connectionButton.SizeChanged += (_, _) => UpdateConnectionLabel();
 
         this.DataContextChanged += (_, _) => SubscribeViewModel();
@@ -96,12 +102,18 @@ public partial class MainView
         if (connectionLabel == null || connectionButton == null || DataContext is not MainViewModel viewModel)
             return;
 
+        // The button is content sized (so its hover rectangle hugs the label); MaxWidth keeps it from
+        // growing past the space between the side buttons when the text is long.
+        double hostWidth = connectionHost?.Bounds.Width ?? 0;
+        if (hostWidth > 0)
+            connectionButton.MaxWidth = hostWidth;
+
         string fullText = viewModel.ConnectionState ?? "";
         string text = fullText;
 
         if (fullText.StartsWith(ConnectedPrefix, StringComparison.Ordinal))
         {
-            double available = connectionButton.Bounds.Width
+            double available = hostWidth
                 - connectionButton.Padding.Left
                 - connectionButton.Padding.Right
                 - 4; // let a border/rounding eat a couple of pixels instead of trimming needlessly

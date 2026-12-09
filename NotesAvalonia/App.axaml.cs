@@ -70,5 +70,26 @@ public partial class CrossPlatformAvaloniaApp : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+
+#if DEBUG
+        // Avalonia 12 developer tools: AvaloniaUI.DiagnosticsSupport bridges F12 to the separate
+        // AvaloniaUI Developer Tools process (`dotnet tool install --global AvaloniaUI.DeveloperTools`).
+        // The old Avalonia.Diagnostics/AttachDevTools pair is Avalonia 11 only and crashes on F12 here.
+        // Attach after the lifetime and main window exist: when this ran in Initialize(), the support
+        // library saw no lifetime yet and F12 stayed dead.
+        // The support library is silent by default, so log it to diagnostics.log next to the app: that
+        // is what explains a F12 that does nothing (tool missing, port conflict, failed handshake).
+        var diagnosticsWriter = new StreamWriter(
+            Path.Combine(Notes.Interface.Logger.PersonalPath, "diagnostics.log"), append: true)
+        {
+            AutoFlush = true
+        };
+        this.AttachDeveloperTools(options =>
+        {
+            options.DiagnosticLogger = AvaloniaUI.DiagnosticsProtocol.DiagnosticLogger.CreateTextWriter(
+                diagnosticsWriter, AvaloniaUI.DiagnosticsProtocol.Application.LogEntryVerbosity.Verbose);
+        });
+        Notes.Interface.Logger.WriteLine("[DevTools] AvaloniaUI.DiagnosticsSupport attached; press F12 to connect", Notes.Interface.LogLevel.Info);
+#endif
     }
 }
