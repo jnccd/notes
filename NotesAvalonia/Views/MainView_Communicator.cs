@@ -115,6 +115,24 @@ public partial class MainView : UserControl
     // full reload - losing focus and scroll on desktop). We try to create them server-side once.
     readonly HashSet<Guid> localOnlyAddAttempts = new();
 
+    /// <summary>Queues Adds for a whole tree, parents before their children, so the server can build it.</summary>
+    void QueueMigrationAdds(List<Note> notes, Guid? parentId = null)
+    {
+        for (int i = 0; i < notes.Count; i++)
+        {
+            var note = notes[i];
+            Config.Data.AddNoteChange(new NoteChange
+            {
+                Type = NoteChangeType.Add,
+                NoteId = note.Id,
+                Data = note.Data,
+                ParentId = parentId,
+                ChildInsertionIndex = i,
+            });
+            QueueMigrationAdds(note.SubNotes, note.Id);
+        }
+    }
+
     // Applies an incoming server payload without disturbing an active edit:
     //  - tree structure unchanged -> merge changed note data in place (no row rebuild, focus/IME
     //    and the E3 height freeze stay untouched);
@@ -372,6 +390,9 @@ public partial class MainView : UserControl
     private void Handle_Communicator_On_MainView_Loaded(object? sender, RoutedEventArgs e)
     {
         LoadConfig();
+        Notes.Interface.Logger.WriteLine(
+            $"[Startup] Workspace '{Config.Data.EffectiveUserKey}' with " +
+            $"{Config.Data.CurrentUsersNotePayload()?.Notes.Count ?? -1} note(s)", Notes.Interface.LogLevel.Info);
 
         Task.Run(() =>
         {
@@ -449,11 +470,14 @@ public partial class MainView : UserControl
             var server = viewModel?.LoginServerUri;
             var username = viewModel?.LoginServerUsername;
             var password = viewModel?.LoginPassword;
+            Notes.Interface.Logger.WriteLine($"[Login] Click: previous='{Config.Data.Username ?? "(none)"}', entered='{username ?? "(none)"}'", Notes.Interface.LogLevel.Info);
             if (string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             {
                 popupManager?.Show("Login Error", "Please fill in all fields.");
                 return;
             }
+
+            var previousUser = Config.Data.Username;
 
             Config.Data.ServerUri = server;
             Config.Data.Username = username;
@@ -461,12 +485,145 @@ public partial class MainView : UserControl
             InitCommunicatorBasedOnConfig(password);
 
             Config.Save();
+
+            // The view still shows (and edits) the previous user's notes at this point while every
+            // change is already queued for the new user: move the UI onto the new user's payload
+            // immediately, then apply the server payload once it has been fetched. Without this,
+            // edits/deletes were applied to the old notes, queued under the new user, matched
+            // nothing on the server, and the notes disappeared on the next start.
+            LoadConfig();
+            SaveConfig(false);
+            Notes.Interface.Logger.WriteLine(
+                $"[Login] Reloaded view: user='{Config.Data.EffectiveUserKey}', " +
+                $"notes={Config.Data.CurrentUsersNotePayload()?.Notes.Count ?? -1}", Notes.Interface.LogLevel.Info);
+
+            if (!string.Equals(previousUser, username, StringComparison.Ordinal))
+                SwitchToUser(previousUser, username);
         }
         catch (Exception ex)
         {
             if (viewModel != null)
                 viewModel.AddDebugText(ex.ToString());
             popupManager?.Show("Login Error", ex.ToString());
+        }
+    }
+
+    /// <summary>
+    /// Fetches the new user's server payload, then rebuilds the UI from it on the UI thread. When a
+    /// brand-new account has no notes on the server yet, the notes from the "no user" workspace are
+    /// moved into that account instead of being stranded there.
+    /// </summary>
+    void SwitchToUser(string? previousUser, string newUser)
+    {
+        bool wasAnonymous = string.IsNullOrWhiteSpace(previousUser);
+        Notes.Interface.Logger.WriteLine($"[Login] Fetching payload for '{newUser}'", Notes.Interface.LogLevel.Info);
+
+        Task.Run(() =>
+        {
+            Payload? serverPayload = null;
+            for (int attempt = 0; attempt < 3 && serverPayload == null && communicator != null; attempt++)
+            {
+                try
+                {
+                    serverPayload = communicator.ReqPayload();
+                }
+                catch (Exception e)
+                {
+                    Notes.Interface.Logger.WriteLine($"[Login] Could not fetch the notes of {newUser}: {e}", Notes.Interface.LogLevel.Error);
+                }
+
+                if (serverPayload == null)
+                    Thread.Sleep(500);
+            }
+
+            Notes.Interface.Logger.WriteLine(
+                $"[Login] Fetched {(serverPayload != null ? serverPayload.Notes.Count.ToString() : "nothing")} note(s) for '{newUser}'",
+                Notes.Interface.LogLevel.Info);
+            Dispatcher.UIThread.Post(() => ApplyUserSwitch(wasAnonymous, serverPayload));
+        });
+    }
+
+    void ApplyUserSwitch(bool wasAnonymous, Payload? serverPayload)
+    {
+        int localNotes = -1;
+        lock (Config.Data)
+        {
+            localNotes = Config.Data.CurrentUsersNotePayload()?.Notes.Count ?? -1;
+            var anonymous = Config.Data.NotePayloadOfUser.TryGetValue(ConfigData.AnonymousUserKey, out var entry)
+                ? entry
+                : null;
+
+            if (wasAnonymous
+                && serverPayload != null
+                && serverPayload.Notes.Count == 0
+                && anonymous != null
+                && anonymous.NotePayload.Notes.Count > 0)
+            {
+                // First login for an account that has no notes on the server yet: the notes typed
+                // before logging in become that account's notes. They are queued as Adds (parents
+                // before their children) so the request loop uploads the whole tree.
+                var targetPayload = Config.Data.CurrentUsersNotePayload();
+                if (targetPayload != null)
+                {
+                    targetPayload.Notes = anonymous.NotePayload.Notes;
+                    targetPayload.SaveTime = DateTime.Now;
+                    anonymous.NotePayload.Notes = [];
+                    anonymous.UnsyncedChanges.Clear();
+                    QueueMigrationAdds(targetPayload.Notes);
+                }
+            }
+        }
+
+        Notes.Interface.Logger.WriteLine(
+            $"[Login] Switching view to {Config.Data.Username}: local={localNotes} note(s), " +
+            $"server={(serverPayload != null ? serverPayload.Notes.Count.ToString() : "unavailable")}",
+            Notes.Interface.LogLevel.Info);
+
+        // Rebuild from the new user's payload before applying anything from the server: the view is
+        // still showing the previous user's notes, and merging a server payload into that tree would
+        // treat the old notes as locally-created ones.
+        LoadConfig();
+        SaveConfig(false);
+
+        if (serverPayload != null)
+            ApplyReceivedPayloadSmart(serverPayload.Notes);
+    }
+
+    private void LogoutButton_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            // Stop the request loop before the identity is gone: it still syncs with the previous
+            // user's token and would keep writing changes into that account.
+            communicator?.Dispose();
+            communicator = null;
+
+            Config.Data.Username = null;
+            // Refresh tokens belong to a user; keeping them would let the next login reuse the old
+            // account's session.
+            Config.Data.AuthBackendRefreshToken = null;
+            Config.Data.AuthBackendRefreshTokenForAndroidWidget = null;
+            Config.Save();
+
+            // Back to the "no user" workspace: rebuild the view from that payload.
+            LoadConfig();
+            SaveConfig(false);
+
+            if (viewModel != null)
+            {
+                viewModel.LoginPassword = "";
+                viewModel.ConnectionState = "Disconnected";
+            }
+
+            var connectionBar = this.GetLogicalDescendants()
+                .OfType<Rectangle>()
+                .FirstOrDefault(x => x.Name == "ConnectionBar");
+            if (connectionBar != null)
+                connectionBar.Fill = Avalonia.Media.Brushes.Red;
+        }
+        catch (Exception ex)
+        {
+            popupManager?.Show("Logout Error", ex.ToString());
         }
     }
 

@@ -222,10 +222,16 @@
                                                     TextDecorations="Underline" />
                                             </Button>
                                             <Border
-                                                Width="110"
+                                                Width="50"
                                                 Height="1"
                                                 HorizontalAlignment="Stretch"
                                                 Background="Transparent" />
+                                            <Button
+                                                Name="LogoutButton"
+                                                HorizontalAlignment="Right"
+                                                Click="LogoutButton_Click"
+                                                Content="Logout"
+                                                ToolTip.Tip="Stop syncing and go back to the no-user notes" />
                                             <Button
                                                 Name="LoginButton"
                                                 HorizontalAlignment="Right"
