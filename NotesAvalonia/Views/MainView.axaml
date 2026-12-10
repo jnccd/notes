@@ -19,7 +19,6 @@
         <converters:AddMultiplyConverter x:Key="AddMultiplyConverter" />
         <converters:ExpandRotationConverter x:Key="ExpandRotationConverter" />
         <converters:TextBoxDoneGridAlignmentConverter x:Key="TextBoxDoneGridAlignmentConverter" />
-        <converters:TextBoxDoneRectangleFillConverter x:Key="TextBoxDoneRectangleFillConverter" />
         <converters:TextBoxDoneOpacityConverter x:Key="TextBoxDoneOpacityConverter" />
         <!-- The note background color, shared by everything that should follow it. Replaced by
         MainView_TopBar.ApplyBackgroundColor. -->
@@ -662,20 +661,23 @@
                                                 Background="Transparent"
                                                 BorderThickness="0"
                                                 FontSize="13"
-                                                IsHitTestVisible="{Binding Closed, Converter={StaticResource NegationConverter}}"
+                                                IsVisible="{Binding Closed, Converter={StaticResource NegationConverter}}"
                                                 KeyDown="TextBox_KeyDown"
-                                                Opacity="{Binding Closed, Converter={StaticResource TextBoxDoneOpacityConverter}}"
                                                 Text="{Binding Text}"
                                                 TextWrapping="Wrap" />
-                                            <Rectangle
-                                                Height="1"
-                                                Fill="{Binding Closed, Converter={StaticResource TextBoxDoneRectangleFillConverter}}"
-                                                IsHitTestVisible="false"
-                                                ZIndex="1">
-                                                <Rectangle.RenderTransform>
-                                                    <TranslateTransform X="0" Y="0" />
-                                                </Rectangle.RenderTransform>
-                                            </Rectangle>
+                                            <!-- Done notes: a TextBox cannot draw text decorations, so
+                                            the editable box is swapped for a TextBlock with a real
+                                            strikethrough - that strikes every wrapped line instead of
+                                            a single hand-drawn line that lands between them. -->
+                                            <TextBlock
+                                                Padding="{Binding TextPadding}"
+                                                FontSize="13"
+                                                IsHitTestVisible="False"
+                                                IsVisible="{Binding Closed}"
+                                                Opacity="{Binding Closed, Converter={StaticResource TextBoxDoneOpacityConverter}}"
+                                                Text="{Binding Text}"
+                                                TextDecorations="Strikethrough"
+                                                TextWrapping="Wrap" />
                                             <Rectangle
                                                 HorizontalAlignment="Stretch"
                                                 Fill="#242424"
