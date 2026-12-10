@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Avalonia.Media.Transformation;
 using Notes.Interface;
 using Notes.Interface.DTO;
 using NotesAvalonia.ViewModels;
@@ -149,10 +150,59 @@ public partial class MainView
         Resources["NoteBackgroundBrush"] = new SolidColorBrush(viewModel.BackgroundColor);
     }
 
+    // --- Icon animations -------------------------------------------------------------------------
+
+    // The gear turns a little while its flyout is open and turns back when it closes; the transition
+    // on the icon's RenderTransform (see MainView.axaml) animates the change.
+    void OptionsFlyout_Opened(object? sender, EventArgs e)
+    {
+        SetIconRotation("OptionsIcon", "rotate(28deg)");
+    }
+
     // Sliders repaint live; the value is stored once the flyout closes instead of on every tick.
     void OptionsFlyout_Closed(object? sender, EventArgs e)
     {
+        SetIconRotation("OptionsIcon", "rotate(0deg)");
         (DataContext as MainViewModel)?.SaveBackgroundColor();
+    }
+
+    // The trash lid swings open/closed with the flyout. The keyframes live in MainView.axaml
+    // (the Path.TrashLid.open/.closed styles), so the timing and angles can be tweaked there.
+    void TrashFlyout_Opened(object? sender, EventArgs e)
+    {
+        SetTrashLidState(open: true);
+    }
+
+    void TrashFlyout_Closed(object? sender, EventArgs e)
+    {
+        SetTrashLidState(open: false);
+    }
+
+    void SetTrashLidState(bool open)
+    {
+        if (this.FindControl<Control>("TrashLid") is not { } lid)
+            return;
+
+        // Remove the other class first: the close animation's first keyframe is the open angle, so
+        // swapping the styles while the lid is at its open pose makes it continue from there.
+        if (open)
+        {
+            lid.Classes.Remove("closed");
+            lid.Classes.Add("open");
+        }
+        else
+        {
+            lid.Classes.Remove("open");
+            lid.Classes.Add("closed");
+        }
+    }
+
+    // Setting RenderTransform (a TransformOperations value) animates through the icon's
+    // TransformOperationsTransition instead of jumping.
+    void SetIconRotation(string name, string transform)
+    {
+        if (this.FindControl<Control>(name) is { } icon)
+            icon.RenderTransform = TransformOperations.Parse(transform);
     }
 
     // --- Trash ------------------------------------------------------------------------------------
