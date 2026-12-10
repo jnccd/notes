@@ -19,6 +19,8 @@ public partial class MainView : UserControl
 {
     Window? window => TopLevel.GetTopLevel(this) as Window;
     ScrollViewer? scrollViewer;
+    LayoutTransformControl? layoutTransformControl;
+    Grid? rootGrid;
     MainViewModel? viewModel => DataContext as MainViewModel;
     Helper.Popup? popupManager;
 
@@ -37,11 +39,15 @@ public partial class MainView : UserControl
         }
 
         // Set platform ui scale
-        var layoutTransformControl = this.GetLogicalDescendants()
+        layoutTransformControl = this.GetLogicalDescendants()
             .OfType<LayoutTransformControl>()
             .FirstOrDefault();
         if (layoutTransformControl != null)
             layoutTransformControl.LayoutTransform = new Avalonia.Media.ScaleTransform(Globals.LayoutScale, Globals.LayoutScale);
+
+        // The top bar + notes list. On mobile the keyboard inset moves its lower edge up (the window
+        // background stays full-window behind the keyboard, see MainView_KeyboardInsets).
+        rootGrid = this.FindControl<Grid>("Root");
 
         var windowBorder = this.GetLogicalDescendants()
             .OfType<Border>()
@@ -65,6 +71,7 @@ public partial class MainView : UserControl
     private void MainView_Loaded(object? sender, RoutedEventArgs e)
     {
         Debug.WriteLine("MainView loaded!");
+        HookKeyboardInsets();
         popupManager = new(ex =>
         {
             if (DataContext is MainViewModel model)

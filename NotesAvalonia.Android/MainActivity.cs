@@ -23,10 +23,11 @@ public class MainActivity : AvaloniaMainActivity
         base.OnCreate(savedInstanceState);
         WidgetUpdateWorker.Init(this);
 
-        // Keep the window from resizing when the keyboard appears: with AdjustResize, a soft line
-        // wrap growing the focused row relayouted the viewport and Android dropped the active
-        // input connection (IME/focus loss). AdjustPan keeps the window size stable instead.
-        Window?.SetSoftInputMode(SoftInput.AdjustPan);
+        // The keyboard must neither resize nor pan the window: resizing it relayouted the focused row
+        // and Android dropped the active input connection (IME/focus loss), and the window panning
+        // pushed the top of the app off-screen. The shared view moves the notes layout above the
+        // keyboard itself (see MainView_KeyboardInsets), so the window can stay as it is.
+        Window?.SetSoftInputMode(SoftInput.AdjustNothing);
     }
 
     protected override void OnResume()
