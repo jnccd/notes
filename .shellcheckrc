@@ -1,0 +1,7 @@
+# The deployment scripts (build_service.sh, start_service_artifacts.sh, start_service.sh) are bash:
+# they run inside the `service` dev shell via `nix develop -c bash <script>`.
+# Without this, shellcheck-style checkers (bash-language-server, VS Code Bash IDE, helix + bashls)
+# fall back to a POSIX sh dialect, where the bash-only constructs in start_service_artifacts.sh -
+# `IFS=; read -r -a`, the `<<<` here-string, `"${conn_parts[@]}"` and `${conn_key,,}` - are
+# invalid, so the parser reports the `)` of the following `case` patterns as a syntax error.
+shell=bash
