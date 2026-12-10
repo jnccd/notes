@@ -32,6 +32,15 @@ public static class LastNonEmptyNoteText
         if (string.IsNullOrWhiteSpace(text))
             return;
 
+        if (Entries.TryGetValue((userId, noteId), out var remembered)
+            && text.Length < remembered.Text.Length
+            && remembered.Text.StartsWith(text, StringComparison.Ordinal))
+        {
+            // The user is backspacing: the sync sent a shorter prefix of the text we already have.
+            // Keep the original text instead of replacing it with the shrinking intermediate snapshot.
+            return;
+        }
+
         if (Entries.Count >= MaxEntries)
             Prune();
         if (Entries.Count >= MaxEntries)

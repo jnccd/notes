@@ -231,6 +231,12 @@ public static class NotesEndpointsV1
                             results[i] = new HttpResult(StatusCodes.Status409Conflict, $"{i}: Update conflict for note {noteChange.NoteId}: server revision {notePosition.Note.Data.Rev} != base revision {noteChange.BaseRev.Value}");
                             continue; // leave server state and SaveTime untouched
                         }
+                        // The stored text is the last text the server has for this note - for example
+                        // the full text typed on another device. Remember it before the incoming
+                        // (possibly backspaced) snapshot replaces it, so emptying the note from a
+                        // second device cannot lose the original.
+                        LastNonEmptyNoteText.Remember(u!.UserId, noteChange.NoteId, notePosition.Note.Data.DecodedText);
+
                         // Apply the snapshot through NoteDataMerge: an older client that does not know
                         // Created/StateLastChanged sends no value for them, and that must not erase the
                         // stored timestamps (a user-editable field like DueFrom stays clearable).
@@ -276,11 +282,25 @@ public static class NotesEndpointsV1
                         {
                             // Deleting a note whose text was backspaced away (the usual way to delete
                             // with the keyboard) would otherwise store an empty note in the trash. The
-                            // last text the note had before it was cleared is still remembered for a
-                            // few minutes, so the trash entry shows that instead.
+                            // client sends the text from before the backspacing with the delete when it
+                            // knows it; otherwise the last non-empty text the server saw is used. Both
+                            // are only a hint for the trashed snapshot - the stored revision is
+                            // untouched.
+                            var storedText = notePosition.Note.Data.DecodedText;
+                            var providedText = noteChange.Data?.DecodedText;
                             var lastText = LastNonEmptyNoteText.Take(u!.UserId, notePosition.Note.Id);
-                            if (lastText != null && string.IsNullOrWhiteSpace(notePosition.Note.Data.DecodedText))
+
+                            if (!string.IsNullOrWhiteSpace(providedText)
+                                && (string.IsNullOrWhiteSpace(storedText)
+                                    || (providedText.Length > storedText.Length
+                                        && providedText.StartsWith(storedText, StringComparison.Ordinal))))
+                            {
+                                notePosition.Note.Data.DecodedText = providedText;
+                            }
+                            else if (string.IsNullOrWhiteSpace(storedText) && lastText != null)
+                            {
                                 notePosition.Note.Data.DecodedText = lastText;
+                            }
 
                             int trashed = TrashDeletedNote(notesDbContext, u!, notePosition);
                             Logger.WriteLine($"{i}: kept {trashed} note(s) as trash for deleted note {noteChange.NoteId}");

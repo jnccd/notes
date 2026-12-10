@@ -385,6 +385,11 @@ public partial class FlattenedNoteViewModel : ViewModelBase
         get { return EffectiveNote.Data.DecodedText ?? ""; }
         set
         {
+            // The text before this edit seeds the trash history: a note whose text was loaded from
+            // another device (or that was never typed here) must still keep its full text when the
+            // user backspaces it away on this one.
+            var previousText = EffectiveNote.Data.DecodedText;
+
             EffectiveNote.Data.DecodedText = value;
             if (mainView != null)
                 Config.Data.AddNoteChange(new NoteChange()
@@ -395,6 +400,14 @@ public partial class FlattenedNoteViewModel : ViewModelBase
                 });
             SetProperty(ref _text, value);
             NotifySharedContentRows();
+
+            // Remember the text from before the user starts backspacing, so deleting the emptied note
+            // can still put the real text in the trash (see MainViewModel.RememberNoteText).
+            if (mainView?.DataContext is MainViewModel model)
+            {
+                model.RememberNoteText(EffectiveNote.Id, previousText);
+                model.RememberNoteText(EffectiveNote.Id, value);
+            }
         }
     }
 }

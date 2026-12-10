@@ -33,6 +33,15 @@ public partial class MainView : UserControl
                 return;
 
             var noteIndex = parentNote?.SubNotes.IndexOf(note!);
+
+            // The note was emptied by backspacing; put the text from before that into the note data so
+            // both the queued updates and the delete change carry it, and the trash shows the real
+            // note instead of an empty entry. Taken even when the note still has text, so a note that
+            // is restored later with the same id starts without stale history.
+            var originalText = viewModel?.TakeRememberedNoteText(note!.Id);
+            if (originalText != null && string.IsNullOrWhiteSpace(note!.Data.DecodedText))
+                note.Data.DecodedText = originalText;
+
             viewModel?.DeleteNote(note!, parentNote); // also removes symlinks pointing into it
 
             if (noteIndex != null && noteIndex > 0)

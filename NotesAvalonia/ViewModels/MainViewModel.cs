@@ -340,6 +340,37 @@ public partial class MainViewModel : ViewModelBase
 
     // --- Deletion with symlink bookkeeping ---
 
+    // The last non-empty text of a note before the user started emptying it. A note deleted after
+    // backspacing all its text away is empty at deletion time, but the trash should show the real
+    // note text - the client sees every keystroke, so it can remember the text the server never saw.
+    // Only kept in memory, for the current session; the entry is consumed by the delete.
+    readonly Dictionary<Guid, string> lastNonEmptyTexts = new();
+
+    internal void RememberNoteText(Guid noteId, string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return; // blank never replaces the remembered text
+
+        if (lastNonEmptyTexts.TryGetValue(noteId, out var remembered)
+            && text.Length < remembered.Length
+            && remembered.StartsWith(text, StringComparison.Ordinal))
+        {
+            // Backspacing produces shorter and shorter prefixes of the previous text: keep the
+            // original (pre-backspace) text instead of the intermediate snapshots.
+            return;
+        }
+
+        lastNonEmptyTexts[noteId] = text;
+    }
+
+    internal string? TakeRememberedNoteText(Guid noteId)
+    {
+        if (!lastNonEmptyTexts.TryGetValue(noteId, out var text))
+            return null;
+        lastNonEmptyTexts.Remove(noteId);
+        return text;
+    }
+
     /// <summary>Deletes <paramref name="toDelete"/> from <paramref name="parent"/> and keeps the
     /// tree consistent: every symlink anywhere in the payload that (transitively) points into the
     /// deleted subtree is removed too, and delete changes are queued for all of it.</summary>
