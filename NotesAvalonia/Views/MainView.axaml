@@ -128,7 +128,7 @@
                             Name="TrashButton"
                             Grid.Row="0"
                             Grid.Column="0"
-                            Padding="2,1,0,1"
+                            Padding="1"
                             Margin="6,0,0,0"
                             VerticalAlignment="Center"
                             Background="Transparent"
@@ -140,7 +140,7 @@
                                     <ScaleTransform ScaleX="1.2" ScaleY="1.2" />
                                 </TransformGroup>
                             </Button.RenderTransform>
-                                                        <Viewbox
+                            <Viewbox
                                 Width="14"
                                 Height="14"
                                 Margin="0,0,0,3"
