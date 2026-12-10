@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using EzAuth;
 using EzAuth.Interfaces;
 using Microsoft.AspNetCore.Mvc;
@@ -235,6 +235,10 @@ public static class NotesEndpointsV1
                         // Created/StateLastChanged sends no value for them, and that must not erase the
                         // stored timestamps (a user-editable field like DueFrom stays clearable).
                         notePosition.Note.Data = NoteDataMerge.Apply(noteChange.Data, notePosition.Note.Data);
+
+                        // Keep the last non-empty text: if the user backspaces the note empty and then
+                        // deletes it, the trash should still show the real note text.
+                        LastNonEmptyNoteText.Remember(u!.UserId, noteChange.NoteId, notePosition.Note.Data.DecodedText);
                         break;
                     case NoteChangeType.Move:
                         if (notePosition == null)
@@ -270,6 +274,14 @@ public static class NotesEndpointsV1
                         }
                         try
                         {
+                            // Deleting a note whose text was backspaced away (the usual way to delete
+                            // with the keyboard) would otherwise store an empty note in the trash. The
+                            // last text the note had before it was cleared is still remembered for a
+                            // few minutes, so the trash entry shows that instead.
+                            var lastText = LastNonEmptyNoteText.Take(u!.UserId, notePosition.Note.Id);
+                            if (lastText != null && string.IsNullOrWhiteSpace(notePosition.Note.Data.DecodedText))
+                                notePosition.Note.Data.DecodedText = lastText;
+
                             int trashed = TrashDeletedNote(notesDbContext, u!, notePosition);
                             Logger.WriteLine($"{i}: kept {trashed} note(s) as trash for deleted note {noteChange.NoteId}");
                         }
