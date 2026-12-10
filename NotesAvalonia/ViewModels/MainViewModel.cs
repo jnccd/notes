@@ -742,8 +742,7 @@ public partial class MainViewModel : ViewModelBase
         var anchorChain = FlattenedChainIds(item.FlattenedNote);
 
         bool expanding = !item.Expanded;
-        item.Expanded = expanding;   // stores the state and queues the note's Update
-        item.RefreshBindings();      // the arrow reads the note data, so notify it explicitly
+        item.Expanded = expanding;   // stores the state, queues the Update and refreshes the arrow
 
         // Content lives on the effective note (the target for symlinks, itself otherwise). Per-link
         // expansion is stored on the link node (item.Expanded), so children shown below an expanded
@@ -830,11 +829,6 @@ public partial class MainViewModel : ViewModelBase
                     FlattenedNoteVMs.Insert(insertAt++, new FlattenedNoteViewModel(fn));
             }
         }
-
-        // Mirrors of the same note share the expansion state; their arrows must refresh too.
-        foreach (var vm in FlattenedNoteVMs)
-            if (ReferenceEquals(vm.FlattenedNote.OriginalNote, item.FlattenedNote.OriginalNote))
-                vm.RefreshBindings();
     }
 
     // --- Symlinks ---

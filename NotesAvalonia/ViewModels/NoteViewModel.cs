@@ -326,8 +326,29 @@ public partial class FlattenedNoteViewModel : ViewModelBase
                     NoteId = FlattenedNote.OriginalNote.Id,
                     Data = FlattenedNote.OriginalNote.Data
                 });
-            SetProperty(ref _expanded, value);
-            NotifySharedContentRows();
+            _expanded = value;
+
+            // Always notify: the backing field can disagree with the note data (the data survives
+            // re-flattens/loads while this instance's field starts out false).
+            OnPropertyChanged(nameof(Expanded));
+            NotifySharedExpansionRows();
+        }
+    }
+
+    // Only the arrow depends on the expansion flag, so only that binding is refreshed on the other
+    // rows of the same note - not every binding (which also re-evaluates the text and the recursive
+    // todo counts and is noticeably slow on mobile).
+    void NotifySharedExpansionRows()
+    {
+        if (mainView?.DataContext is not MainViewModel model)
+            return;
+        var note = FlattenedNote.OriginalNote;
+        foreach (var fnvm in model.FlattenedNoteVMs)
+        {
+            if (ReferenceEquals(fnvm, this))
+                continue;
+            if (ReferenceEquals(fnvm.FlattenedNote.OriginalNote, note))
+                fnvm.OnPropertyChanged(nameof(Expanded));
         }
     }
 
