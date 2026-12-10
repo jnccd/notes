@@ -200,6 +200,17 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    /// <summary>
+    /// Flattens one note subtree with the ancestor path already known, so links pointing back into
+    /// the ancestors are pruned exactly like the initial full flatten does.
+    /// </summary>
+    List<FlattenedNote> FlattenForDisplay(Note note, uint depth, FlattenedNote? parent, HashSet<Guid> path)
+    {
+        var result = new List<FlattenedNote>();
+        FlattenForDisplay(note, depth, parent, result, path);
+        return result;
+    }
+
     // Removes symlink notes that cannot resolve (missing target, link-to-link cycle or link to an
     // ancestor) so they never linger in the UI. Queues deletes so the server learns about it too.
     static void PruneBrokenLinks(List<Note> notes)
@@ -726,18 +737,13 @@ public partial class MainViewModel : ViewModelBase
     public void ToggleExpand(FlattenedNoteViewModel item)
     {
         // Where the toggle happened; used later to focus the right instance of a newly created
-        // child (the same canonical note may be mirrored under symlinks after the ReFlatten).
+        // child (the same note may be displayed in several rows via symlinks).
         int anchorIndex = FlattenedNoteVMs.IndexOf(item);
         var anchorChain = FlattenedChainIds(item.FlattenedNote);
 
-        item.Expanded = !item.Expanded;
-        if (mainView != null)
-            Config.Data.AddNoteChange(new NoteChange()
-            {
-                Type = NoteChangeType.Update,
-                NoteId = item.FlattenedNote.OriginalNote.Id,
-                Data = item.FlattenedNote.OriginalNote.Data
-            });
+        bool expanding = !item.Expanded;
+        item.Expanded = expanding;   // stores the state and queues the note's Update
+        item.RefreshBindings();      // the arrow reads the note data, so notify it explicitly
 
         // Content lives on the effective note (the target for symlinks, itself otherwise). Per-link
         // expansion is stored on the link node (item.Expanded), so children shown below an expanded
@@ -745,7 +751,7 @@ public partial class MainViewModel : ViewModelBase
         var effective = item.EffectiveNote;
         bool isLink = effective != item.FlattenedNote.OriginalNote;
 
-        if (item.Expanded && effective.SubNotes.Count == 0)
+        if (expanding && effective.SubNotes.Count == 0)
         {
             var newNote = Note.EmptyNote();
             effective.SubNotes.Add(newNote);
@@ -761,7 +767,7 @@ public partial class MainViewModel : ViewModelBase
 
             FocusFlattenedRow(newNote, anchorChain, anchorIndex);
         }
-        if (!item.Expanded && !isLink)
+        if (!expanding && !isLink)
         {
             // Collapsing a real note removes its empty children; collapsing a link must NOT prune
             // the canonical target's children.
@@ -778,7 +784,57 @@ public partial class MainViewModel : ViewModelBase
             foreach (var toDeleteSubNote in toDeleteSubNotes)
                 note.SubNotes.Remove(toDeleteSubNote);
         }
-        ReFlatten();
+
+        // Update only the affected rows instead of ReFlatten(): rebuilding the whole list made the
+        // virtualizing panel re-measure every row and the scroll viewport jumped around when
+        // variable-height (multi-line) notes were involved. The same note can be displayed in
+        // several rows (expanded symlink mirrors), so every instance gains/loses its own subtree;
+        // process from the end so the earlier indices stay valid.
+        var instances = new List<int>();
+        for (int i = 0; i < FlattenedNoteVMs.Count; i++)
+            if (ReferenceEquals(FlattenedNoteVMs[i].FlattenedNote.OriginalNote, item.FlattenedNote.OriginalNote))
+                instances.Add(i);
+
+        for (int instance = instances.Count - 1; instance >= 0; instance--)
+        {
+            int rowIndex = instances[instance];
+            var row = FlattenedNoteVMs[rowIndex];
+            var rowNote = row.FlattenedNote;
+
+            // Rows that were visible below this instance while it was expanded are stale in both
+            // directions: collapsing hides them, expanding rebuilds them.
+            int end = rowIndex + 1;
+            while (end < FlattenedNoteVMs.Count && FlattenedNoteVMs[end].Depth > rowNote.Depth)
+                end++;
+            for (int i = end - 1; i > rowIndex; i--)
+                FlattenedNoteVMs.RemoveAt(i);
+
+            if (!expanding)
+                continue;
+
+            var children = row.EffectiveNote.SubNotes;
+            if (children.Count == 0)
+                continue;
+
+            // For a symlink the children belong to the target, so their flattened parent is a hidden
+            // entry for the target - exactly how the initial flatten builds it.
+            FlattenedNote? parent = row.IsLink
+                ? new FlattenedNote(row.EffectiveNote) { Depth = rowNote.Depth, Parent = rowNote }
+                : rowNote;
+
+            var path = new HashSet<Guid>(FlattenedChainIds(rowNote));
+            int insertAt = rowIndex + 1;
+            foreach (var child in children)
+            {
+                foreach (var fn in FlattenForDisplay(child, rowNote.Depth + 1, parent, path))
+                    FlattenedNoteVMs.Insert(insertAt++, new FlattenedNoteViewModel(fn));
+            }
+        }
+
+        // Mirrors of the same note share the expansion state; their arrows must refresh too.
+        foreach (var vm in FlattenedNoteVMs)
+            if (ReferenceEquals(vm.FlattenedNote.OriginalNote, item.FlattenedNote.OriginalNote))
+                vm.RefreshBindings();
     }
 
     // --- Symlinks ---

@@ -177,18 +177,34 @@ public partial class MainView : UserControl
             {
                 Dispatcher.UIThread.Post(() =>
                 {
-                    // Focus the row in the instance the key was pressed in (not a mirrored copy under a
-                    // symlink); fall back to any row of the new note if it is gone (or was rebuilt).
-                    var newTextbox = this.GetLogicalDescendants()
-                        .OfType<TextBox>()
-                        .FirstOrDefault(x => primaryVm != null && ReferenceEquals(x.DataContext, primaryVm))
-                        ?? this.GetLogicalDescendants().OfType<TextBox>()
-                            .FirstOrDefault(x => x.DataContext is FlattenedNoteViewModel nvm && nvm.FlattenedNote.OriginalNote == newNote);
-                    if (newTextbox != null)
+                    // Scroll the new row into view *before* focusing it: when the last note was the
+                    // one being edited, the new row is appended below the viewport and the
+                    // virtualizing list has not created its TextBox yet, so focusing found nothing.
+                    var notesControl = scrollViewer?.Content as ItemsControl
+                        ?? this.FindControl<ScrollViewer>("RootScrollViewer")?.Content as ItemsControl;
+                    var targetItem = primaryVm
+                        ?? flattenedNotes.FirstOrDefault(x => x.FlattenedNote.OriginalNote == newNote);
+                    if (notesControl != null && targetItem != null)
+                        notesControl.ScrollIntoView(targetItem);
+
+                    Dispatcher.UIThread.Post(() =>
                     {
-                        newTextbox.Focusable = true;
-                        newTextbox.Focus();
-                    }
+                        // Focus the row in the instance the key was pressed in (not a mirrored copy
+                        // under a symlink); fall back to any row of the new note if it is gone (or
+                        // was rebuilt).
+                        var newTextbox = this.GetLogicalDescendants()
+                            .OfType<TextBox>()
+                            .FirstOrDefault(x => primaryVm != null && ReferenceEquals(x.DataContext, primaryVm))
+                            ?? this.GetLogicalDescendants().OfType<TextBox>()
+                                .FirstOrDefault(x => x.DataContext is FlattenedNoteViewModel nvm && nvm.FlattenedNote.OriginalNote == newNote);
+                        if (newTextbox != null)
+                        {
+                            newTextbox.BringIntoView();
+                            newTextbox.Focusable = true;
+                            newTextbox.Focus();
+                            newTextbox.CaretIndex = 0;
+                        }
+                    }, DispatcherPriority.Background);
                 });
             });
         }
