@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using Avalonia;
@@ -143,6 +144,7 @@ public partial class FlattenedNoteViewModel : ViewModelBase
             OnPropertyChanged(nameof(Closed));
             OnPropertyChanged(nameof(ShowCanceledGlyph));
             NotifySharedContentRows();
+            NotifyAncestorTodoCounts();
         }
     }
 
@@ -164,6 +166,7 @@ public partial class FlattenedNoteViewModel : ViewModelBase
             OnPropertyChanged(nameof(Closed));
             OnPropertyChanged(nameof(ShowCanceledGlyph));
             NotifySharedContentRows();
+            NotifyAncestorTodoCounts();
         }
     }
 
@@ -330,16 +333,18 @@ public partial class FlattenedNoteViewModel : ViewModelBase
 
             // Always notify: the backing field can disagree with the note data (the data survives
             // re-flattens/loads while this instance's field starts out false).
-            OnPropertyChanged(nameof(Expanded));
-            NotifySharedExpansionRows();
+            NotifyExpansionRows();
         }
     }
 
-    // Only the arrow depends on the expansion flag, so only that binding is refreshed on the other
-    // rows of the same note - not every binding (which also re-evaluates the text and the recursive
-    // todo counts and is noticeably slow on mobile).
-    void NotifySharedExpansionRows()
+    // The arrow and the blue "incomplete children" badge both depend on the expansion flag, so only
+    // those two bindings are refreshed - on this row and on every other row showing the same note -
+    // instead of every binding (text, recursive counts) which is noticeably slow on mobile.
+    void NotifyExpansionRows()
     {
+        OnPropertyChanged(nameof(Expanded));
+        OnPropertyChanged(nameof(NumRecursiveTodoChildren));
+
         if (mainView?.DataContext is not MainViewModel model)
             return;
         var note = FlattenedNote.OriginalNote;
@@ -348,8 +353,30 @@ public partial class FlattenedNoteViewModel : ViewModelBase
             if (ReferenceEquals(fnvm, this))
                 continue;
             if (ReferenceEquals(fnvm.FlattenedNote.OriginalNote, note))
+            {
                 fnvm.OnPropertyChanged(nameof(Expanded));
+                fnvm.OnPropertyChanged(nameof(NumRecursiveTodoChildren));
+            }
         }
+    }
+
+    // A collapsed ancestor's blue badge counts the undone notes below it, so it has to re-read the
+    // count when a descendant's done/canceled state changes. The ancestor can be displayed in several
+    // rows (expanded symlink mirrors), so all of them are refreshed.
+    void NotifyAncestorTodoCounts()
+    {
+        if (mainView?.DataContext is not MainViewModel model)
+            return;
+
+        var ancestors = new HashSet<Note>();
+        for (var ancestor = FlattenedNote.Parent; ancestor != null; ancestor = ancestor.Parent)
+            ancestors.Add(ancestor.OriginalNote);
+        if (ancestors.Count == 0)
+            return;
+
+        foreach (var fnvm in model.FlattenedNoteVMs)
+            if (ancestors.Contains(fnvm.FlattenedNote.OriginalNote))
+                fnvm.OnPropertyChanged(nameof(NumRecursiveTodoChildren));
     }
 
     private string _text = "";
