@@ -33,6 +33,13 @@ namespace Notes.Interface
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + Path.DirectorySeparatorChar + "NotesAvalonia" + Path.DirectorySeparatorChar;
         static readonly string logFilePath = PersonalPath + "log.txt";
 
+        /// <summary>
+        /// Optional hook that receives every log line that passes the configured level. The Android
+        /// app mirrors it to logcat, so `adb logcat` shows the same trace as the log file (which is
+        /// only reachable through the in-app "Show Logs" view on a release build).
+        /// </summary>
+        public static Action<string, LogLevel>? OnLog;
+
         // One line static constructor
         static Logger() => ConfigureLogger();
 
@@ -50,6 +57,16 @@ namespace Notes.Interface
                     loggerType = typeof(Logger);
                 var logger = LogManager.GetLogger(loggerType);
 
+                var log4netLevel = level switch
+                {
+                    LogLevel.Debug => log4net.Core.Level.Debug,
+                    LogLevel.Info => log4net.Core.Level.Info,
+                    LogLevel.Warn => log4net.Core.Level.Warn,
+                    LogLevel.Error => log4net.Core.Level.Error,
+                    LogLevel.Fatal => log4net.Core.Level.Fatal,
+                    _ => log4net.Core.Level.Info,
+                };
+
                 if (level == LogLevel.Debug)
                     logger.Debug(o);
                 else if (level == LogLevel.Info)
@@ -60,6 +77,11 @@ namespace Notes.Interface
                     logger.Error(o);
                 else if (level == LogLevel.Fatal)
                     logger.Fatal(o);
+
+                if (logger.Logger.IsEnabledFor(log4netLevel))
+                {
+                    try { OnLog?.Invoke(o?.ToString() ?? "", level); } catch { }
+                }
             }
             catch (Exception e)
             {

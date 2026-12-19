@@ -66,13 +66,13 @@ public class MainActivity : AvaloniaMainActivity
                 // Nothing to show yet (typical right after startup, before the view is loaded and
                 // the config is read); keep whatever the widget currently displays. Logged so the
                 // app log tells this apart from a worker that could not fetch anything at all.
-                WidgetDataRepository.Log($"in-app update had no displayable notes ({app.MainViewModel.VirtualRoot.SubNotes?.Count ?? 0} top level) - keeping the displayed text");
+                Notes.Interface.Logger.WriteLine($"[Widget] in-app update had no displayable notes ({app.MainViewModel.VirtualRoot.SubNotes?.Count ?? 0} top level) - keeping the displayed text", Notes.Interface.LogLevel.Debug);
                 return;
             }
 
             WidgetDataRepository.SaveData(this, widgetText);
             WidgetDataRepository.RequestUpdate(this);
-            WidgetDataRepository.Log($"in-app update from {app.MainViewModel.VirtualRoot.SubNotes?.Count ?? 0} top level note(s), {widgetText.Length} chars");
+            Notes.Interface.Logger.WriteLine($"[Widget] in-app update from {app.MainViewModel.VirtualRoot.SubNotes?.Count ?? 0} top level note(s), {widgetText.Length} chars", Notes.Interface.LogLevel.Debug);
         }
         catch (Exception ex)
         {

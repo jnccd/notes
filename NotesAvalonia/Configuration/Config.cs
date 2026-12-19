@@ -65,26 +65,66 @@ namespace NotesAvalonia.Configuration
         {
             lock (lockject)
             {
-                if (File.Exists(configPath))
-                    File.Copy(configPath, configBackupPath, true);
-                File.WriteAllText(configPath, JsonSerializer.Serialize(Data, JsonOptions));
+                // Android kills background apps at any moment, and a direct write that is interrupted
+                // leaves a half-written config - the session tokens and every unsynced note would be
+                // lost. Write a temp file next to the config and swap it in, keeping the previous
+                // intact config as the backup.
+                string tempPath = configPath + ".tmp";
+                try
+                {
+                    File.WriteAllText(tempPath, JsonSerializer.Serialize(Data, JsonOptions));
+                    if (File.Exists(configPath))
+                        File.Copy(configPath, configBackupPath, true);
+                    File.Move(tempPath, configPath, true);
 
-                UnsavedChanges = false;
+                    UnsavedChanges = false;
+                }
+                catch (Exception e)
+                {
+                    Notes.Interface.Logger.WriteLine($"[Config] Could not save {configPath}: {e}", Notes.Interface.LogLevel.Error);
+                    try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+                    throw;
+                }
             }
         }
         public static void Load()
         {
             lock (lockject)
             {
-                if (Exists())
-                    Data = JsonSerializer.Deserialize<ConfigData>(File.ReadAllText(configPath), JsonOptions) ?? Data;
-                else
-                    Data = new ConfigData();
+                ConfigData? loaded = TryRead(configPath);
+                if (loaded == null && File.Exists(configBackupPath))
+                {
+                    loaded = TryRead(configBackupPath);
+                    if (loaded != null)
+                    {
+                        Notes.Interface.Logger.WriteLine("[Config] config.json was unreadable; recovered the previous config from the backup", Notes.Interface.LogLevel.Warn);
+                        // Remove the unreadable main so the next Save does not copy it over the good
+                        // backup. Until then the backup is what keeps the tokens and notes alive.
+                        try { File.Delete(configPath); } catch { }
+                    }
+                }
+
+                Data = loaded ?? new ConfigData();
 
                 // Collapse redundant queued updates (per-keystroke duplicates etc.) that may have
                 // accumulated while changes could not be delivered. The pruned file is written on
                 // the next Save().
                 Data.CompactUnsyncedChanges();
+            }
+
+            static ConfigData? TryRead(string path)
+            {
+                if (!File.Exists(path))
+                    return null;
+                try
+                {
+                    return JsonSerializer.Deserialize<ConfigData>(File.ReadAllText(path), JsonOptions);
+                }
+                catch (Exception e)
+                {
+                    Notes.Interface.Logger.WriteLine($"[Config] Could not read {path}: {e}", Notes.Interface.LogLevel.Error);
+                    return null;
+                }
             }
         }
         public static void LoadFrom(string JSON)

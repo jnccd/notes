@@ -54,7 +54,7 @@ namespace NotesAvalonia.Android
                 if (string.IsNullOrWhiteSpace(Config.Data.ServerUri) ||
                     string.IsNullOrWhiteSpace(Config.Data.AuthBackendRefreshTokenForAndroidWidget))
                 {
-                    Log("no server/widget session configured yet - skipping until the app logs in");
+                    Notes.Interface.Logger.WriteLine("[Widget] no server/widget session configured yet - skipping until the app logs in", Notes.Interface.LogLevel.Debug);
                     return Result.InvokeSuccess();
                 }
 
@@ -68,7 +68,8 @@ namespace NotesAvalonia.Android
                     Config.Data.AuthBackendRefreshTokenForAndroidWidget, newAuthBackendRefreshToken =>
                     {
                         Config.Data.AuthBackendRefreshTokenForAndroidWidget = newAuthBackendRefreshToken;
-                        try { Config.Save(); } catch { }
+                        try { Config.Save(); }
+                        catch (Exception ex) { Log($"could not persist the refreshed widget session token: {ex.Message}"); }
                     },
                     stateChanged: (CommsState state) => { },
                     onPayloadRequestError: e => fetchError = e
@@ -115,13 +116,13 @@ namespace NotesAvalonia.Android
                     // Nothing to show (no notes, or only empty content): keep whatever the widget
                     // currently displays. Overwriting it with an empty string here would blank the
                     // widget whenever the server account is (temporarily) empty.
-                    Log($"payload has no displayable notes ({payload.Notes?.Count ?? 0} top level) - keeping the displayed text");
+                    Notes.Interface.Logger.WriteLine($"[Widget] payload has no displayable notes ({payload.Notes?.Count ?? 0} top level) - keeping the displayed text", Notes.Interface.LogLevel.Debug);
                     return Result.InvokeSuccess();
                 }
 
                 WidgetDataRepository.SaveData(ApplicationContext, widgetText);
                 WidgetDataRepository.RequestUpdate(ApplicationContext);
-                Log($"updated widget from {payload.Notes?.Count ?? 0} top level note(s), {widgetText.Length} chars");
+                Notes.Interface.Logger.WriteLine($"[Widget] updated widget from {payload.Notes?.Count ?? 0} top level note(s), {widgetText.Length} chars", Notes.Interface.LogLevel.Debug);
 
                 return Result.InvokeSuccess();
             }

@@ -32,6 +32,11 @@ public class Communicator : IDisposable
     readonly Action<string> authBackendRefreshTokenChanged;
     readonly IEzAuth auth;
     readonly HttpClient httpClient;
+    /// <summary>Dedicated client for token-endpoint calls (refresh) with a longer timeout, created
+    /// only when we created <see cref="httpClient"/> ourselves; a caller-supplied client is used for
+    /// both. Null when the caller injected the client.</summary>
+    readonly HttpClient? refreshHttpClient;
+    readonly bool ownsHttpClient;
 
     readonly object initLock = new();
     EzAuthAddress? authBackendAddress;
@@ -57,7 +62,14 @@ public class Communicator : IDisposable
         this.onPayloadRequestError = onPayloadRequestError;
         this.initialAuthBackendRefreshToken = initialAuthBackendRefreshToken;
         this.authBackendRefreshTokenChanged = authBackendRefreshTokenChanged;
+        ownsHttpClient = httpClient is null;
         this.httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+        // The refresh POST gets a longer timeout than the data requests: if it is aborted while
+        // Keycloak is answering, the server has rotated the refresh token but the client never stored
+        // the new one, and the next attempt with the old one looks like token reuse (which detaches
+        // the session). Only created when we own the main client; a caller-injected client is used
+        // for token calls too.
+        refreshHttpClient = ownsHttpClient ? new HttpClient { Timeout = TimeSpan.FromSeconds(30) } : null;
 
         auth = new EzKeycloak();
     }
@@ -82,7 +94,17 @@ public class Communicator : IDisposable
             if (client != null)
                 return;
             authBackendAddress = GetAuthBackendAddress(serverUri, httpClient);
-            client = new KeyCloakHttpClient(authBackendAddress, authBackendRefreshTokenChanged, initialAuthBackendRefreshToken, httpClient);
+            client = new KeyCloakHttpClient(authBackendAddress, authBackendRefreshTokenChanged, initialAuthBackendRefreshToken, httpClient,
+                log: message =>
+                {
+                    // Routine token refreshes are Debug (they happen every few minutes); only failures
+                    // are kept at a level that reaches the Release log.
+                    var level = message.Contains("failed", StringComparison.OrdinalIgnoreCase) ? LogLevel.Error
+                        : message.Contains("incomplete", StringComparison.OrdinalIgnoreCase) ? LogLevel.Warn
+                        : LogLevel.Debug;
+                    Logger.WriteLine($"[Auth] {message}", level);
+                },
+                refreshClient: refreshHttpClient);
         }
     }
 
@@ -124,7 +146,7 @@ public class Communicator : IDisposable
                             continue;
                         }
 
-                        Logger.WriteLine($"Received payload from {serverUri}");
+                        Logger.WriteLine($"Received payload from {serverUri}", LogLevel.Debug);
 
                         receivedEvent(receivedText, receivedPayload);
 
@@ -172,7 +194,7 @@ public class Communicator : IDisposable
         if (lastSendFailureAt != DateTime.MinValue && DateTime.Now - lastSendFailureAt < TimeSpan.FromMilliseconds(RequestLoopInterval))
             return;
 
-        Logger.WriteLine($"Sending change...");
+        Logger.WriteLine($"Sending change...", LogLevel.Debug);
 
         // Work on a snapshot so UI changes made while the request runs are neither
         // sent by this call nor removed by it afterwards.
@@ -190,7 +212,7 @@ public class Communicator : IDisposable
             using var response = client!.PostAsync($"{serverUri}{ROUTE_VERSION_PREFIX}/notes/batch", httpContent).Result;
             ReportState(response.StatusCode != HttpStatusCode.GatewayTimeout ? CommsState.Connected : CommsState.Disconnected);
 
-            Logger.WriteLine(response.StatusCode);
+            Logger.WriteLine(response.StatusCode, LogLevel.Debug);
             string content = response.Content.ReadAsStringAsync().Result;
 
             // The server answers with one HttpResult per sent change:
@@ -239,7 +261,7 @@ public class Communicator : IDisposable
                     try { onPayloadRequestError?.Invoke(new Exception(errorText)); }
                     catch (Exception e) { Logger.WriteLine($"Error on onPayloadRequestError: {e}"); }
                 }
-                Logger.WriteLine($"Batch not confirmed; keeping all {toSend.Count} change(s) queued for retry ({response.StatusCode})");
+                Logger.WriteLine($"Batch not confirmed; keeping all {toSend.Count} change(s) queued for retry ({response.StatusCode})", LogLevel.Debug);
                 return;
             }
 
@@ -265,7 +287,7 @@ public class Communicator : IDisposable
                 lastSendFailureAt = DateTime.Now; // something stayed queued; back off before retrying it
             else
                 lastSendFailureAt = DateTime.MinValue; // the whole batch was settled; connection is usable
-            Logger.WriteLine($"SendChanges: {removed}/{toSend.Count} settled and removed from queue, {noteChanges.Count} still queued");
+            Logger.WriteLine($"SendChanges: {removed}/{toSend.Count} settled and removed from queue, {noteChanges.Count} still queued", LogLevel.Debug);
         }
         catch (Exception e)
         {
@@ -361,10 +383,11 @@ public class Communicator : IDisposable
             if (e.ToString() != lastReportedError)
             {
                 lastReportedError = e.ToString();
+                // Always keep the error in the log file as well: it is what is left to diagnose a
+                // failure later, and it is shown in the app's "Show Logs" view.
+                Logger.WriteLine($"[Connection] Request failed: {e}", LogLevel.Error);
                 if (onPayloadRequestError != null)
                     onPayloadRequestError(e);
-                else
-                    Logger.WriteLine(e, LogLevel.Error);
             }
             ReportState(CommsState.Disconnected);
         }
@@ -434,6 +457,12 @@ public class Communicator : IDisposable
         try { serverToken.Cancel(); } catch { }
         if (serverTask?.Status != TaskStatus.WaitingForActivation)
             serverTask?.Wait();
+        (client as IDisposable)?.Dispose();
+        if (ownsHttpClient)
+        {
+            httpClient.Dispose();
+            refreshHttpClient?.Dispose();
+        }
         //GC.SuppressFinalize(this);
     }
 }

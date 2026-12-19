@@ -345,8 +345,18 @@ public partial class MainView : UserControl
                 Config.Data.ServerUri,
                 Config.Data.AuthBackendRefreshToken, (string authBackendRefreshToken) =>
                 {
+                    // A save failure must not abort the request that just refreshed its token: the new
+                    // token stays in memory and the failure is logged rather than hiding as a
+                    // connection error. The next Save() writes it to disk.
                     Config.Data.AuthBackendRefreshToken = authBackendRefreshToken;
-                    Config.Save();
+                    try
+                    {
+                        Config.Save();
+                    }
+                    catch (Exception ex)
+                    {
+                        Notes.Interface.Logger.WriteLine($"[Auth] Could not persist the refreshed session token: {ex}", Notes.Interface.LogLevel.Error);
+                    }
                 },
                 stateChanged: state =>
                 {
