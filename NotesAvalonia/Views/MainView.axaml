@@ -515,7 +515,9 @@
                         Name="RootScrollViewer"
                         Grid.Row="1"
                         DragDrop.AllowDrop="True">
-                        <ItemsControl ItemsSource="{Binding FlattenedNoteVMs}">
+                        <ItemsControl
+                            Margin="0,6,0,6"
+                            ItemsSource="{Binding FlattenedNoteVMs}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <VirtualizingStackPanel />
