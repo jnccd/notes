@@ -817,12 +817,23 @@ public partial class MainViewModel : ViewModelBase
 
         // Update only the affected rows instead of ReFlatten(): rebuilding the whole list made the
         // virtualizing panel re-measure every row and the scroll viewport jumped around when
-        // variable-height (multi-line) notes were involved. The same note can be displayed in
-        // several rows (expanded symlink mirrors), so every instance gains/loses its own subtree;
-        // process from the end so the earlier indices stay valid.
+        // variable-height (multi-line) notes were involved.
+        SyncExpandedRows(item.FlattenedNote.OriginalNote);
+    }
+
+    /// <summary>
+    /// Brings the visible rows below every displayed row of <paramref name="note"/> in line with the
+    /// note's current Expanded flag - adding the children of a note that became expanded and removing
+    /// the rows of a note that became collapsed. Used by the local toggle and when an incoming payload
+    /// changed the flag (toggled from the Android widget or another device), without rebuilding the
+    /// whole list. The same note can be displayed in several rows (expanded symlink mirrors), so every
+    /// instance gets its own subtree; process from the end so the earlier indices stay valid.
+    /// </summary>
+    public void SyncExpandedRows(Note note)
+    {
         var instances = new List<int>();
         for (int i = 0; i < FlattenedNoteVMs.Count; i++)
-            if (ReferenceEquals(FlattenedNoteVMs[i].FlattenedNote.OriginalNote, item.FlattenedNote.OriginalNote))
+            if (ReferenceEquals(FlattenedNoteVMs[i].FlattenedNote.OriginalNote, note))
                 instances.Add(i);
 
         for (int instance = instances.Count - 1; instance >= 0; instance--)
@@ -839,7 +850,7 @@ public partial class MainViewModel : ViewModelBase
             for (int i = end - 1; i > rowIndex; i--)
                 FlattenedNoteVMs.RemoveAt(i);
 
-            if (!expanding)
+            if (!row.Expanded)
                 continue;
 
             var children = row.EffectiveNote.SubNotes;

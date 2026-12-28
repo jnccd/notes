@@ -240,7 +240,8 @@ public partial class MainView : UserControl
     // Merges changed note data into the live tree without rebuilding any row. Matched by note id
     // (local-only notes would misalign index pairing). The note currently being edited keeps its
     // local content (a strictly newer revision from elsewhere will win on a later reload).
-    static bool MergeDataInPlace(List<Note> incoming, Dictionary<Guid, Note> localById, Note? editingNote)
+    static bool MergeDataInPlace(List<Note> incoming, Dictionary<Guid, Note> localById, Note? editingNote,
+        HashSet<Note> expandedChanged, ref bool linkTargetsChanged)
     {
         bool changed = false;
         foreach (var incomingNote in incoming)
@@ -249,10 +250,14 @@ public partial class MainView : UserControl
                 continue; // server-side addition: not handled by the data-only merge
             if (!ReferenceEquals(localNote, editingNote) && incomingNote.Data.Rev > localNote.Data.Rev)
             {
+                if (localNote.Data.Expanded != incomingNote.Data.Expanded)
+                    expandedChanged.Add(localNote);
+                if (localNote.Data.LinkTargetId != incomingNote.Data.LinkTargetId)
+                    linkTargetsChanged = true;
                 localNote.Data = CloneNoteData(incomingNote.Data);
                 changed = true;
             }
-            changed |= MergeDataInPlace(incomingNote.SubNotes, localById, editingNote);
+            changed |= MergeDataInPlace(incomingNote.SubNotes, localById, editingNote, expandedChanged, ref linkTargetsChanged);
         }
         return changed;
     }
@@ -271,18 +276,37 @@ public partial class MainView : UserControl
         var localById = new Dictionary<Guid, Note>();
         IndexNotesById(localNotes, localById);
 
-        bool changed = MergeDataInPlace(incomingNotes, localById, editingNote);
+        var expandedChanged = new HashSet<Note>();
+        bool linkTargetsChanged = false;
+        bool changed = MergeDataInPlace(incomingNotes, localById, editingNote, expandedChanged, ref linkTargetsChanged);
         if (!changed)
             return;
 
+        var viewModel = DataContext as MainViewModel;
+
         // Rows read their note's data directly - refresh all bindings (except the note being
         // edited, whose content we deliberately did not touch).
-        foreach (var fnvm in (DataContext as MainViewModel)?.FlattenedNoteVMs ?? [])
+        foreach (var fnvm in viewModel?.FlattenedNoteVMs ?? [])
         {
             if (editingNote != null && ReferenceEquals(fnvm.EffectiveNote, editingNote))
                 continue;
             fnvm.RefreshBindings();
         }
+
+        if (linkTargetsChanged)
+        {
+            // A link whose target changed resolves differently and may show different children: only a
+            // full flatten rebuilds those rows.
+            viewModel?.ReFlatten();
+        }
+        else if (viewModel != null)
+        {
+            // The Expanded flag arrived from another client (the Android widget, another device): the
+            // arrow refreshed above, but the rows of the children have to be added/removed too.
+            foreach (var note in expandedChanged)
+                viewModel.SyncExpandedRows(note);
+        }
+
         SaveConfig(false);
     }
 
