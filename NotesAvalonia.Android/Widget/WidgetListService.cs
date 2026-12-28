@@ -90,7 +90,11 @@ namespace NotesAvalonia.Android
                 views.SetViewLayoutHeight(Resource.Id.widgetItem, rowHeightPx, (int)global::Android.Util.ComplexUnitType.Px);
             int side = (int)(4 * density);
             int left = side + (int)(row.Depth * 18 * density);
-            views.SetViewPadding(Resource.Id.widgetItem, left, 0, side, 0);
+            // Right padding stays even though the list itself now reaches the widget's right edge: it
+            // is the column of the floating notes icon, so a long row's text wraps before it instead
+            // of running underneath it (the scrollbar is outside, at the list's right edge).
+            int right = (int)(26 * density);
+            views.SetViewPadding(Resource.Id.widgetItem, left, 0, right, 0);
 
             // Expand/collapse triangle: always shown like the app's row triangle (the note's
             // expansion state). Only a note with children can be toggled.
