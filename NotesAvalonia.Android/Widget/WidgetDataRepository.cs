@@ -30,8 +30,10 @@ namespace NotesAvalonia.Android
         /// <summary>
         /// Builds the multi-line text the widget displays from a note tree (reusing the shared
         /// <see cref="Note.SubtreeToStyledString"/> formatting and stripping the virtual root line
-        /// plus the top-level indent). Returns null when there is nothing to show, never throws
-        /// on empty/edge-case content.
+        /// plus the top-level indent). Hidden ("spoiler") notes are masked by the formatter - the
+        /// widget is plain text, so it cannot cover them with the rectangle the app draws, and
+        /// showing their text would leak what the user chose to hide. Returns null when there is
+        /// nothing to show, never throws on empty/edge-case content.
         /// </summary>
         public static string? BuildWidgetText(Note virtualRootNote)
         {
@@ -66,7 +68,7 @@ namespace NotesAvalonia.Android
                 SubNotes = virtualRootNote.SubNotes,
             };
 
-            var lines = root.SubtreeToStyledString(id => FindInRoot(root, id))
+            var lines = root.SubtreeToStyledString(id => FindInRoot(root, id), maskHidden: true)
                 .Split('\n')
                 .Skip(1)                    // first line is the (virtual) root note itself
                 .Where(l => !string.IsNullOrWhiteSpace(l))

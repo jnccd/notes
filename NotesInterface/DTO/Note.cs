@@ -54,15 +54,30 @@ public class Note
     /// serialized too, so the whole subtree is exported instead of only its expanded part. The
     /// ▼/▶ marker still reflects each note's own expansion state, so the text stays round-trippable
     /// through <see cref="TryParseStyledSubtree"/>.</param>
-    public string SubtreeToStyledString(Func<Guid, Note?>? derefResolver = null, bool includeCollapsedChildren = false)
+    /// <param name="maskHidden">When true, the text of a hidden ("spoiler") note is replaced by
+    /// <see cref="HiddenMask"/> instead of its content - for a consumer that can only show plain
+    /// text and cannot cover it with the rectangle the app draws over hidden notes (the Android
+    /// widget). A symlink shows the content of its resolved target, so it is masked when that
+    /// target is hidden, exactly like the row the app displays. The line itself (indent + marker)
+    /// stays, so the tree shape is preserved. Defaults to false, which keeps exports and the
+    /// <see cref="TryParseStyledSubtree"/> round trip lossless.</param>
+    public string SubtreeToStyledString(Func<Guid, Note?>? derefResolver = null, bool includeCollapsedChildren = false, bool maskHidden = false)
     {
         var lines = new List<string>();
         var path = new HashSet<Guid>();
-        AppendStyledLines(this, 0, derefResolver, includeCollapsedChildren, lines, path);
+        AppendStyledLines(this, 0, derefResolver, includeCollapsedChildren, maskHidden, lines, path);
         return lines.Count == 0 ? "" : string.Join("\n", lines);
     }
 
-    static void AppendStyledLines(Note node, int depth, Func<Guid, Note?>? derefResolver, bool includeCollapsedChildren, List<string> lines, HashSet<Guid> path)
+    /// <summary>
+    /// What a hidden note's text is replaced with when <see cref="SubtreeToStyledString"/> is asked
+    /// to mask hidden notes. A fixed run, not one block per character: the app's rectangle covers
+    /// the text box completely, so its width does not depend on the content either - and a
+    /// length-dependent mask would still give away how much text is being hidden.
+    /// </summary>
+    public const string HiddenMask = "████████";
+
+    static void AppendStyledLines(Note node, int depth, Func<Guid, Note?>? derefResolver, bool includeCollapsedChildren, bool maskHidden, List<string> lines, HashSet<Guid> path)
     {
         if (!path.Add(node.Id))
             return; // cycle guard (should not happen for a plain tree)
@@ -70,6 +85,7 @@ public class Note
         {
             string text;
             bool strike;
+            bool hidden;
             bool expanded;
             List<Note> children;
 
@@ -80,13 +96,16 @@ public class Note
                 {
                     text = target.Data.DecodedText ?? "";
                     strike = target.Data.Done || target.Data.Canceled;
+                    hidden = target.Data.Hidden;
                     expanded = node.Data.Expanded;               // per-link expansion
                     children = (expanded || includeCollapsedChildren) ? target.SubNotes : []; // children come from the target
                 }
                 else
                 {
+                    // Unresolvable link: the row falls back to the link note itself, so does the mask.
                     text = "";
                     strike = false;
+                    hidden = node.Data.Hidden;
                     expanded = false;
                     children = [];
                 }
@@ -95,15 +114,18 @@ public class Note
             {
                 text = node.Data.DecodedText ?? "";
                 strike = node.Data.Done || node.Data.Canceled;
+                hidden = node.Data.Hidden;
                 expanded = node.Data.Expanded;
                 children = (expanded || includeCollapsedChildren) ? node.SubNotes : [];
             }
 
+            if (maskHidden && hidden)
+                text = HiddenMask;
             var noteText = strike ? Strike(text) : text;
             lines.Add(Indent(depth) + (expanded ? "▼" : "▶") + noteText);
 
             foreach (var child in children)
-                AppendStyledLines(child, depth + 1, derefResolver, includeCollapsedChildren, lines, path);
+                AppendStyledLines(child, depth + 1, derefResolver, includeCollapsedChildren, maskHidden, lines, path);
         }
         finally
         {
