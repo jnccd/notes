@@ -56,23 +56,12 @@ public class MainActivity : AvaloniaMainActivity
     {
         try
         {
-            var app = (CrossPlatformAvaloniaApp)Avalonia.Application.Current!;
-            if (app.MainViewModel.VirtualRoot == null)
-                return;
-
-            var widgetText = WidgetDataRepository.BuildWidgetText(app.MainViewModel.VirtualRoot);
-            if (widgetText == null)
-            {
-                // Nothing to show yet (typical right after startup, before the view is loaded and
-                // the config is read); keep whatever the widget currently displays. Logged so the
-                // app log tells this apart from a worker that could not fetch anything at all.
-                Notes.Interface.Logger.WriteLine($"[Widget] in-app update had no displayable notes ({app.MainViewModel.VirtualRoot.SubNotes?.Count ?? 0} top level) - keeping the displayed text", Notes.Interface.LogLevel.Debug);
-                return;
-            }
-
-            WidgetDataRepository.SaveData(this, widgetText);
-            WidgetDataRepository.RequestUpdate(this);
-            Notes.Interface.Logger.WriteLine($"[Widget] in-app update from {app.MainViewModel.VirtualRoot.SubNotes?.Count ?? 0} top level note(s), {widgetText.Length} chars", Notes.Interface.LogLevel.Debug);
+            // The widget's cached note tree is refreshed from the app's current tree (Config's
+            // payload for the current user - the same objects LoadConfig/ReceivePayload keep in
+            // sync with this activity's view model), then every placed widget is re-rendered. This
+            // also works right at startup, before the Avalonia view has loaded.
+            WidgetDataRepository.SaveTreeFromConfig(this);
+            WidgetDataRepository.UpdateWidget(this);
         }
         catch (Exception ex)
         {

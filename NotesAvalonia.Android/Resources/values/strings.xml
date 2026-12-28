@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="widget_empty">No notes yet - open the app to add some</string>
+  <string name="widget_open_app">Open Notes</string>
+  <string name="note_edit_title">Edit note</string>
+  <string name="note_edit_cancel">Cancel</string>
+  <string name="note_edit_save">Save</string>
+</resources>

@@ -1,17 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widgetLayout"
-    android:orientation="vertical"
     android:background="@color/notes_background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="8dp">
+    android:padding="4dp">
 
+    <!-- Scrollable note list, filled by WidgetListService's RemoteViewsFactory. The right padding is
+         the column the floating notes icon sits in, so text wraps before it instead of running
+         underneath it. The list and its rows get an exact pixel height from the widget's reported
+         height (WidgetDataRepository.ComputeRowMetrics), so no row is cut in half at the bottom. -->
+    <ListView
+        android:id="@+id/widgetList"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingRight="26dp"
+        android:clipToPadding="false"
+        android:divider="@android:color/transparent"
+        android:dividerHeight="0dp"
+        android:listSelector="@android:color/transparent"
+        android:scrollbars="vertical" />
+
+    <!-- Shown by SetEmptyView while there are no rows to display (must be a sibling of the list). -->
     <TextView
-        android:id="@+id/widgetData"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="Loading..."
-        android:textColor="#000000"
-        android:textSize="18sp" />
-</LinearLayout>
+        android:id="@+id/widgetEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:paddingRight="26dp"
+        android:text="@string/widget_empty"
+        android:textColor="#88000000"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <!-- Notes app icon hovering in the top-right corner: the app icon's inner note glyph (from the
+         old adaptive-icon foreground drawable) in its original colours, no tint, no coloured tile.
+         Tap opens the app. -->
+    <ImageView
+        android:id="@+id/widgetOpenApp"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_gravity="top|end"
+        android:padding="5dp"
+        android:contentDescription="@string/widget_open_app"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_open_app" />
+</FrameLayout>

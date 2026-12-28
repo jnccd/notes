@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collapsed note marker (▶): the app's filled triangle, drawn edge to edge in its own viewport
+     (16x18 = the triangle's bounds) so the ImageView shows the shape at its real size. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16dp"
+    android:height="18dp"
+    android:viewportWidth="16"
+    android:viewportHeight="18">
+    <path
+        android:pathData="M0,0 L16,9 L0,18 Z"
+        android:fillColor="#CC000000" />
+</vector>

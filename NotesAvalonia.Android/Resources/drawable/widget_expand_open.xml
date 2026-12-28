@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Expanded note marker (▼): the app's filled triangle, drawn edge to edge in its own viewport
+     (18x16 = the triangle's bounds). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="18dp"
+    android:height="16dp"
+    android:viewportWidth="18"
+    android:viewportHeight="16">
+    <path
+        android:pathData="M0,0 L18,0 L9,16 Z"
+        android:fillColor="#CC000000" />
+</vector>

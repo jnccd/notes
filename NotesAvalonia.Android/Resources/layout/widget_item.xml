@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One row of the widget's note list. The factory (WidgetListFactory) sets the row's exact pixel
+     height (so the viewport is a whole number of rows), the indentation as padding, the expand/done
+     icons, the styled single-line text and the fill-in click intents. Proportions follow the app's
+     rows: ~18dp expand triangle, ~20dp checkbox, 14sp text. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widgetItem"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal">
+
+    <!-- Expand triangle: the vector is edge-to-edge, so the ImageView is the triangle's box plus
+         the visual gaps: 4dp on the left, none on the right - the checkbox's own 5dp left padding is
+         the gap between them (same as its 5dp right padding to the text). -->
+     <ImageView
+        android:id="@+id/widgetExpand"
+        android:layout_width="30dp"
+        android:layout_height="match_parent"
+        android:paddingLeft="6dp"
+        android:paddingRight="0dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_expand_closed" />
+
+    <!-- Checkbox: 5dp on both sides, so triangle <-> checkbox and checkbox <-> text gaps match. -->
+    <ImageView
+        android:id="@+id/widgetDone"
+        android:layout_width="30dp"
+        android:layout_height="match_parent"
+        android:padding="4dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_check_open" />
+
+    <TextView
+        android:id="@+id/widgetText"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#000000"
+        android:textSize="14sp" />
+</LinearLayout>

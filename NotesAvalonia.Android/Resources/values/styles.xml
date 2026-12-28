@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <resources>
 
   <style name="MyTheme">
@@ -8,5 +8,12 @@
     <item name="android:windowActionBar">false</item>
     <item name="android:windowBackground">@drawable/splash_screen</item>
     <item name="android:windowNoTitle">true</item>
+  </style>
+
+  <!-- The widget's text editor (NoteEditActivity) floats over the launcher: transparent window with
+       no title bar and no system dim (the activity draws its own scrim). -->
+  <style name="NoteEditOverlay" parent="@android:style/Theme.Translucent.NoTitleBar">
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:backgroundDimEnabled">false</item>
   </style>
 </resources>

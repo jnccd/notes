@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Android.Content;
 using AndroidX.Work;
 using Notes.Interface;
@@ -8,10 +7,23 @@ using NotesAvalonia.Configuration;
 
 namespace NotesAvalonia.Android
 {
+    /// <summary>
+    /// Keeps the widget's note list current with the server and flushes changes the widget itself
+    /// queued. Runs as the periodic work ("WidgetUpdateWork", every 30 minutes) and as a one-shot
+    /// sync (see <see cref="SyncNow"/>) right after a widget action - expand/collapse, done or a text
+    /// edit. The work uses the separate widget login session (AuthBackendRefreshTokenForAndroidWidget):
+    /// the app's own session token is deliberately never touched from here, because two holders of
+    /// one refresh token would rotate it against each other.
+    /// </summary>
     public class WidgetUpdateWorker : Worker
     {
         public WidgetUpdateWorker(Context context, WorkerParameters workerParams)
             : base(context, workerParams) { }
+
+        // The periodic run and a one-shot sync can overlap in the process and both redeem the same
+        // widget refresh token (Keycloak rotates it, and a second redemption detaches the session).
+        // One lock serializes all widget-session use inside the process.
+        static readonly object WorkLock = new();
 
         public static void Init(Context context)
         {
@@ -20,6 +32,25 @@ namespace NotesAvalonia.Android
                 "WidgetUpdateWork",
                 ExistingPeriodicWorkPolicy.Keep!,
                 workRequest);
+        }
+
+        /// <summary>
+        /// Schedules a one-shot run of this worker after a widget action: sends the queued changes to
+        /// the server and refreshes the widget list. Appended to its own unique chain so consecutive
+        /// actions do not run two syncs at once (and the static lock covers a run overlapping the
+        /// periodic work).
+        /// </summary>
+        public static void SyncNow(Context context)
+        {
+            try
+            {
+                var request = OneTimeWorkRequest.Builder.From<WidgetUpdateWorker>().Build();
+                WorkManager.GetInstance(context).EnqueueUniqueWork("WidgetSyncWork", ExistingWorkPolicy.Append!, request);
+            }
+            catch (Exception ex)
+            {
+                Log($"could not schedule a widget sync: {ex}");
+            }
         }
 
         /// <summary>
@@ -45,6 +76,14 @@ namespace NotesAvalonia.Android
 
         public override Result DoWork()
         {
+            lock (WorkLock)
+            {
+                return DoWorkCore();
+            }
+        }
+
+        Result DoWorkCore()
+        {
             try
             {
                 // Never logged in / no separate widget session configured: there is nothing to
@@ -54,7 +93,7 @@ namespace NotesAvalonia.Android
                 if (string.IsNullOrWhiteSpace(Config.Data.ServerUri) ||
                     string.IsNullOrWhiteSpace(Config.Data.AuthBackendRefreshTokenForAndroidWidget))
                 {
-                    Notes.Interface.Logger.WriteLine("[Widget] no server/widget session configured yet - skipping until the app logs in", Notes.Interface.LogLevel.Debug);
+                    Log("no server/widget session configured yet - skipping until the app logs in");
                     return Result.InvokeSuccess();
                 }
 
@@ -75,56 +114,59 @@ namespace NotesAvalonia.Android
                     onPayloadRequestError: e => fetchError = e
                 );
 
-                Payload? payload;
-                string receivedText;
                 try
                 {
-                    payload = communicator.ReqPayload(out receivedText);
+                    var payload = communicator.ReqPayload(out string receivedText);
+                    if (payload == null)
+                        return HandleFetchFailure(fetchError, receivedText);
+
+                    // Flush the changes the widget's own actions queued (expand/collapse, done, text):
+                    // the app's autosave loop only runs while the app is open. This is the app's own
+                    // SendChanges - settled changes leave the queue, the rest stay for a retry.
+                    bool sentQueuedChanges = false;
+                    if (Config.Data.CurrentUsersUnsyncedChanges is { Count: > 0 } pending)
+                    {
+                        communicator.SendChanges(pending);
+                        if (Config.Data.CurrentUsersUnsyncedChanges is { Count: > 0 } stillQueued)
+                        {
+                            // Not settled (server error/timeout while sending): the widget's own
+                            // tree keeps the changes and the payload fetched above predates them,
+                            // so the widget is left as it is (its cached tree) and the next run
+                            // retries. Persist the queue as it is now: whatever did reach the server
+                            // has left it and must not be sent a second time.
+                            try { lock (Config.Data) Config.Save(); } catch { }
+                            WidgetDataRepository.UpdateWidget(ApplicationContext);
+                            Log($"widget keeps its current tree; {stillQueued.Count} queued change(s) not sent yet, retrying later");
+                            return Result.InvokeFailure();
+                        }
+
+                        sentQueuedChanges = true;
+
+                        // Everything is on the server now. Fetch the post-change tree so what gets
+                        // stored below is the server's result - storing the pre-change payload would
+                        // undo the just-sent change in the widget's tree.
+                        var after = communicator.ReqPayload(out receivedText);
+                        if (after == null)
+                        {
+                            WidgetDataRepository.UpdateWidget(ApplicationContext);
+                            Log($"queued changes were sent, but the follow-up fetch failed ({fetchError?.Message ?? $"{receivedText.Length} chars received, no payload"}) - the widget keeps its current tree until the next run");
+                            return Result.InvokeSuccess();
+                        }
+                        payload = after;
+                    }
+
+                    // The server's tree becomes the widget's data (its cached tree is what the rows
+                    // render and what the widget's own actions edit).
+                    WidgetDataRepository.SaveTree(ApplicationContext, payload.Notes);
+                    WidgetDataRepository.UpdateWidget(ApplicationContext);
+                    Log($"updated widget from {payload.Notes?.Count ?? 0} top level note(s){(sentQueuedChanges ? " after sending queued changes" : "")}");
+
+                    return Result.InvokeSuccess();
                 }
                 finally
                 {
                     communicator.Dispose();
                 }
-
-                // A null payload means the fetch failed (offline, HTTP error, dead session,
-                // unparsable body) - the account having no notes arrives as a non-null payload with
-                // an empty note list. It used to look like "nothing to show" and the run still
-                // reported success: no retry, no trace, widget silently kept its old text.
-                if (payload == null)
-                {
-                    if (IsDeadSession(fetchError?.Message))
-                    {
-                        Log($"widget session is dead ({fetchError!.Message}) - log in again in the app to provision a new one");
-                        try
-                        {
-                            Config.Data.AuthBackendRefreshTokenForAndroidWidget = "";
-                            Config.Save();
-                        }
-                        catch { }
-                        return Result.InvokeSuccess();
-                    }
-
-                    string reason = fetchError?.Message ?? $"{receivedText.Length} chars received, no payload";
-                    Log($"could not fetch a payload ({reason}) - keeping the displayed text, retrying later");
-                    return Result.InvokeFailure();
-                }
-
-                var virtualRootNote = new Note() { SubNotes = payload.Notes ?? [] };
-                var widgetText = WidgetDataRepository.BuildWidgetText(virtualRootNote);
-                if (widgetText == null)
-                {
-                    // Nothing to show (no notes, or only empty content): keep whatever the widget
-                    // currently displays. Overwriting it with an empty string here would blank the
-                    // widget whenever the server account is (temporarily) empty.
-                    Notes.Interface.Logger.WriteLine($"[Widget] payload has no displayable notes ({payload.Notes?.Count ?? 0} top level) - keeping the displayed text", Notes.Interface.LogLevel.Debug);
-                    return Result.InvokeSuccess();
-                }
-
-                WidgetDataRepository.SaveData(ApplicationContext, widgetText);
-                WidgetDataRepository.RequestUpdate(ApplicationContext);
-                Notes.Interface.Logger.WriteLine($"[Widget] updated widget from {payload.Notes?.Count ?? 0} top level note(s), {widgetText.Length} chars", Notes.Interface.LogLevel.Debug);
-
-                return Result.InvokeSuccess();
             }
             catch (Exception ex)
             {
@@ -150,5 +192,25 @@ namespace NotesAvalonia.Android
                 return Result.InvokeFailure();
             }
         }
+
+        static Result HandleFetchFailure(Exception? fetchError, string receivedText)
+        {
+            if (IsDeadSession(fetchError?.Message))
+            {
+                Log($"widget session is dead ({fetchError!.Message}) - log in again in the app to provision a new one");
+                try
+                {
+                    Config.Data.AuthBackendRefreshTokenForAndroidWidget = "";
+                    Config.Save();
+                }
+                catch { }
+                return Result.InvokeSuccess();
+            }
+
+            string reason = fetchError?.Message ?? $"{receivedText.Length} chars received, no payload";
+            Log($"could not fetch a payload ({reason}) - keeping the displayed notes, retrying later");
+            return Result.InvokeFailure();
+        }
+
     }
 }

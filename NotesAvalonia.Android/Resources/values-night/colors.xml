@@ -1,4 +1,10 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="splash_background">#212121</color>
+
+  <!-- Widget text editor overlay (NoteEditActivity). -->
+  <color name="note_edit_panel">#2B2B2B</color>
+  <color name="note_edit_input">#383838</color>
+  <color name="note_edit_text">#EEEEEE</color>
+  <color name="note_edit_button_cancel">#3C3C3C</color>
 </resources>

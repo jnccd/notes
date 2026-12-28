@@ -63,96 +63,26 @@ public class Note
     /// <see cref="TryParseStyledSubtree"/> round trip lossless.</param>
     public string SubtreeToStyledString(Func<Guid, Note?>? derefResolver = null, bool includeCollapsedChildren = false, bool maskHidden = false)
     {
-        var lines = new List<string>();
-        var path = new HashSet<Guid>();
-        AppendStyledLines(this, 0, derefResolver, includeCollapsedChildren, maskHidden, lines, path);
+        // One traversal (NoteRows) feeds the export text, the app's list and the Android widget, so
+        // collapse/symlink/hidden rules cannot drift apart between them.
+        var rows = NoteRows.Flatten(this, derefResolver, includeCollapsedChildren, maskHidden);
+        var lines = new List<string>(rows.Count);
+        foreach (var row in rows)
+        {
+            var noteText = (row.Done || row.Canceled) ? Strike(row.Text) : row.Text;
+            lines.Add(Indent(row.Depth) + (row.Expanded ? "▼" : "▶") + noteText);
+        }
         return lines.Count == 0 ? "" : string.Join("\n", lines);
     }
 
     /// <summary>
-    /// What a hidden note's text is replaced with when <see cref="SubtreeToStyledString"/> is asked
-    /// to mask hidden notes. A fixed run, not one block per character: the app's rectangle covers
-    /// the text box completely, so its width does not depend on the content either - and a
-    /// length-dependent mask would still give away how much text is being hidden.
+    /// What a hidden note's text is replaced with when <see cref="NoteRows.Flatten"/> (or
+    /// <see cref="SubtreeToStyledString"/>) is asked to mask hidden notes. A fixed run, not one
+    /// block per character: the app's rectangle covers the text box completely, so its width does
+    /// not depend on the content either - and a length-dependent mask would still give away how
+    /// much text is being hidden.
     /// </summary>
     public const string HiddenMask = "████████";
-
-    static void AppendStyledLines(Note node, int depth, Func<Guid, Note?>? derefResolver, bool includeCollapsedChildren, bool maskHidden, List<string> lines, HashSet<Guid> path)
-    {
-        if (!path.Add(node.Id))
-            return; // cycle guard (should not happen for a plain tree)
-        try
-        {
-            string text;
-            bool strike;
-            bool hidden;
-            bool expanded;
-            List<Note> children;
-
-            if (node.Data.LinkTargetId is Guid targetId && derefResolver != null)
-            {
-                var target = ResolveStyledTarget(targetId, derefResolver, path);
-                if (target != null && !path.Contains(target.Id))
-                {
-                    text = target.Data.DecodedText ?? "";
-                    strike = target.Data.Done || target.Data.Canceled;
-                    hidden = target.Data.Hidden;
-                    expanded = node.Data.Expanded;               // per-link expansion
-                    children = (expanded || includeCollapsedChildren) ? target.SubNotes : []; // children come from the target
-                }
-                else
-                {
-                    // Unresolvable link: the row falls back to the link note itself, so does the mask.
-                    text = "";
-                    strike = false;
-                    hidden = node.Data.Hidden;
-                    expanded = false;
-                    children = [];
-                }
-            }
-            else
-            {
-                text = node.Data.DecodedText ?? "";
-                strike = node.Data.Done || node.Data.Canceled;
-                hidden = node.Data.Hidden;
-                expanded = node.Data.Expanded;
-                children = (expanded || includeCollapsedChildren) ? node.SubNotes : [];
-            }
-
-            if (maskHidden && hidden)
-                text = HiddenMask;
-            var noteText = strike ? Strike(text) : text;
-            lines.Add(Indent(depth) + (expanded ? "▼" : "▶") + noteText);
-
-            foreach (var child in children)
-                AppendStyledLines(child, depth + 1, derefResolver, includeCollapsedChildren, maskHidden, lines, path);
-        }
-        finally
-        {
-            path.Remove(node.Id);
-        }
-    }
-
-    static Note? ResolveStyledTarget(Guid targetId, Func<Guid, Note?> derefResolver, HashSet<Guid> path)
-    {
-        var seen = new HashSet<Guid>();
-        Guid current = targetId;
-        while (seen.Add(current))
-        {
-            if (path.Contains(current))
-                return null; // would inline an ancestor - treat as unresolvable here
-            var target = derefResolver(current);
-            if (target == null)
-                return null;
-            if (target.Data.LinkTargetId is Guid next)
-            {
-                current = next;
-                continue;
-            }
-            return target;
-        }
-        return null; // link-to-link cycle
-    }
 
     static string Indent(int depth) => depth <= 0 ? "" : string.Concat(Enumerable.Repeat("  ", depth));
 
