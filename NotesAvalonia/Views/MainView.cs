@@ -165,7 +165,20 @@ public partial class MainView : UserControl
     {
         e.Handled = true;
         var rect = sender as Rectangle;
-        var nvm = rect!.DataContext as FlattenedNoteViewModel;
-        nvm!.NotTemporarilyUnHidden = false;
+        if (rect?.DataContext is not FlattenedNoteViewModel nvm)
+            return;
+
+        // Focus the note's text box: focusing it reveals the hidden text (IsEditing) and puts the
+        // caret in it, so one click/tap on the cover starts editing the note instead of only peeking.
+        var textBox = FindNoteTextBox(nvm.EffectiveNote.Id) ?? FindNoteTextBox(nvm.FlattenedNote.OriginalNote.Id);
+        if (textBox == null)
+        {
+            nvm.NotTemporarilyUnHidden = false;
+            return;
+        }
+
+        textBox.Focusable = true;
+        textBox.Focus();
+        textBox.CaretIndex = textBox.Text?.Length ?? 0;
     }
 }

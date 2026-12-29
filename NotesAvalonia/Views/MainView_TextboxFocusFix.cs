@@ -152,6 +152,10 @@ public partial class MainView
         if (e.Source is not TextBox { DataContext: FlattenedNoteViewModel nvm } textBox)
             return;
 
+        // A hidden note is revealed while its text box is being edited (ShowSpoiler is Hidden &&
+        // !IsEditing), on both platforms.
+        nvm.IsEditing = true;
+
         // Mobile: freeze the editing height so a soft line wrap cannot relayout the row and make
         // Android drop the input connection.
         if (!Globals.IsDesktop && textBox.Bounds.Height > 0)
@@ -181,6 +185,9 @@ public partial class MainView
     {
         if (e.Source is not TextBox { DataContext: FlattenedNoteViewModel textBoxVm } textBox)
             return;
+
+        // The hidden-note cover comes back once the text box is no longer being edited.
+        textBoxVm.IsEditing = false;
 
         // Restore auto-sizing (mobile freeze from OnNoteGotFocus).
         if (textBox.Tag is double frozenHeight)

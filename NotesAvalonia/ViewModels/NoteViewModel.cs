@@ -307,11 +307,23 @@ public partial class FlattenedNoteViewModel : ViewModelBase
                     Data = EffectiveNote.Data
                 });
             SetProperty(ref _hidden, value);
+            OnPropertyChanged(nameof(ShowSpoiler));
             NotifySharedContentRows();
         }
     }
     [ObservableProperty]
     private bool _notTemporarilyUnHidden = true;
+
+    // True while this row's text box has focus. A hidden note is revealed (and editable) while its
+    // text box is being edited, and covered again when the focus leaves.
+    [ObservableProperty]
+    private bool _isEditing;
+
+    partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(ShowSpoiler));
+
+    /// <summary>Whether the spoiler cover (the dark rectangle over the text) is shown: only for a
+    /// hidden note that is not currently being edited.</summary>
+    public bool ShowSpoiler => Hidden && !IsEditing;
 
     // Expansion state stays on the row's own note (per-link for symlinks, shared for the note
     // itself), so it is NOT routed through EffectiveNote.

@@ -684,7 +684,7 @@
                                                 HorizontalAlignment="Stretch"
                                                 Fill="#242424"
                                                 IsHitTestVisible="{Binding NotTemporarilyUnHidden}"
-                                                IsVisible="{Binding Hidden}"
+                                                IsVisible="{Binding ShowSpoiler}"
                                                 Opacity="{Binding NotTemporarilyUnHidden, Converter={StaticResource EitherOrConverter}, ConverterParameter='1|0,3'}"
                                                 PointerPressed="Note_Spoiler_Rectangle_Click"
                                                 ZIndex="2">
